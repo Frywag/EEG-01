@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>脑机接口沟通系统 PRD</title>
+<title>脑机接口沟通五期方案</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="基于 EEG + 言语想象的五期产品方案：需求、流程、界面与研发路线">
@@ -448,8 +448,8 @@ mark.mk{margin:0;padding:0;border:0}
 <body>
 <div class="page">
 <header class="hero">
-<p class="eyebrow">PRD · 产品需求文档 v2.0</p>
-<h1>脑机接口辅助沟通系统 产品需求文档</h1>
+<p class="eyebrow">系统方案 v2.0</p>
+<h1>脑机接口辅助沟通系统五期方案</h1>
 <p class="lead">基于 EEG + 言语想象的五期产品方案：需求、流程、界面与研发路线</p>
 <dl class="hero-meta">
 <div><dt>版本</dt><dd>v2.0</dd></div>
@@ -470,7 +470,7 @@ mark.mk{margin:0;padding:0;border:0}
 <nav class="toc" aria-label="目录"><p class="toc-title">目录</p><ol><li><a href="#docinfo">文档信息</a><ol></ol></li><li><a href="#summary">方案摘要</a><ol></ol></li><li><a href="#overview"><span class="no">1</span>产品概述</a><ol><li><a href="#background"><span class="no">1.1</span>背景与问题</a></li><li><a href="#goals"><span class="no">1.2</span>产品目标与范围</a></li><li><a href="#roles"><span class="no">1.3</span>用户角色</a></li><li><a href="#scenarios"><span class="no">1.4</span>使用场景</a></li><li><a href="#terms"><span class="no">1.5</span>技术路线与术语约定</a></li></ol></li><li><a href="#scope"><span class="no">2</span>产品范围与分期</a><ol><li><a href="#corpus"><span class="no">2.1</span>五期语料</a></li><li><a href="#urgency"><span class="no">2.2</span>语料分类与紧急等级</a></li><li><a href="#phase-scope"><span class="no">2.3</span>各期交付范围</a></li></ol></li><li><a href="#architecture"><span class="no">3</span>系统架构</a><ol><li><a href="#components"><span class="no">3.1</span>系统组成</a></li><li><a href="#states"><span class="no">3.2</span>系统运行状态</a></li></ol></li><li><a href="#flows"><span class="no">4</span>业务流程</a><ol><li><a href="#e2e"><span class="no">4.1</span>端到端使用流程</a></li><li><a href="#decision"><span class="no">4.2</span>核心识别决策流程</a></li><li><a href="#confirm"><span class="no">4.3</span>确认模式流程</a></li><li><a href="#alarm-flow"><span class="no">4.4</span>紧急报警流程</a></li><li><a href="#decisions"><span class="no">4.5</span>关键设计决策</a></li></ol></li><li><a href="#requirements"><span class="no">5</span>功能需求</a><ol><li><a href="#fr-sig"><span class="no">5.1</span>设备连接与信号检查</a></li><li><a href="#fr-cal"><span class="no">5.2</span>使用者档案与校准</a></li><li><a href="#fr-rec"><span class="no">5.3</span>实时识别</a></li><li><a href="#fr-cfm"><span class="no">5.4</span>确认模式</a></li><li><a href="#fr-out"><span class="no">5.5</span>输出与报警</a></li><li><a href="#fr-app"><span class="no">5.6</span>照护端 App</a></li><li><a href="#fr-nur"><span class="no">5.7</span>护士站</a></li><li><a href="#fr-dat"><span class="no">5.8</span>数据与模型管理</a></li></ol></li><li><a href="#ui"><span class="no">6</span>界面设计</a><ol><li><a href="#ui-principles"><span class="no">6.1</span>设计原则</a></li><li><a href="#ui-map"><span class="no">6.2</span>界面清单与状态对应</a></li><li><a href="#ui-bed"><span class="no">6.3</span>床旁显示屏</a></li><li><a href="#ui-app"><span class="no">6.4</span>照护端 App</a></li><li><a href="#ui-nurse"><span class="no">6.5</span>护士站看板</a></li></ol></li><li><a href="#nfr"><span class="no">7</span>非功能需求</a><ol></ol></li><li><a href="#data-algo"><span class="no">8</span>数据与算法方案</a><ol><li><a href="#data"><span class="no">8.1</span>数据采集方案</a></li><li><a href="#model"><span class="no">8.2</span>识别模型</a></li><li><a href="#flywheel"><span class="no">8.3</span>数据闭环</a></li></ol></li><li><a href="#metrics"><span class="no">9</span>评估指标与验收</a><ol></ol></li><li><a href="#dev"><span class="no">10</span>研发计划</a><ol><li><a href="#strategy"><span class="no">10.1</span>研发策略</a></li><li><a href="#phase-flow"><span class="no">10.2</span>单期研发流程</a></li><li><a href="#roadmap"><span class="no">10.3</span>五期路线图</a></li></ol></li><li><a href="#risk"><span class="no">11</span>风险与对策</a><ol></ol></li><li><a href="#references">参考文献</a><ol></ol></li><li><a href="#appendix-a"><span class="no">A</span>照护者提问指引</a><ol></ol></li><li><a href="#appendix-b"><span class="no">B</span>其他术语</a><ol></ol></li></ol></nav>
 <main>
 <h2 id="docinfo" class="sec">文档信息</h2>
-<div class="tbl"><table><colgroup><col style="width:12.0%"><col style="width:18.0%"><col style="width:70.0%"></colgroup><thead><tr><th scope="col">版本</th><th scope="col">日期</th><th scope="col">修订内容</th></tr></thead><tbody><tr><th scope="row">v1.0</th><td>2026-10</td><td>初稿：产品使用流程、识别决策逻辑、研发路线</td></tr><tr><th scope="row">v1.1</th><td>2026-10</td><td>按 EEG + 言语想象统一术语</td></tr><tr><th scope="row">v1.2</th><td>2026-10</td><td>增加参考文献</td></tr><tr><th scope="row">v2.0</th><td>2026-10</td><td>按产品需求文档（PRD）结构重组；增加功能需求、界面设计、非功能需求和验收标准</td></tr></tbody></table></div>
+<div class="tbl"><table><colgroup><col style="width:12.0%"><col style="width:18.0%"><col style="width:70.0%"></colgroup><thead><tr><th scope="col">版本</th><th scope="col">日期</th><th scope="col">修订内容</th></tr></thead><tbody><tr><th scope="row">v1.0</th><td>2026-10</td><td>初稿：产品使用流程、识别决策逻辑、研发路线</td></tr><tr><th scope="row">v1.1</th><td>2026-10</td><td>按 EEG + 言语想象统一术语</td></tr><tr><th scope="row">v1.2</th><td>2026-10</td><td>增加参考文献</td></tr><tr><th scope="row">v2.0</th><td>2026-10</td><td>重组为完整的系统方案；增加功能需求、界面设计、非功能需求和验收标准</td></tr></tbody></table></div>
 <p>阅读说明：第 1–4 章说明产品是什么、怎么用；第 5–7 章是需求与界面，供研发、测试和设计直接使用；第 8–11 章是算法、指标、研发计划和风险。文中 <span class="chip p0">P0</span>、<span class="chip p1">P1</span>、<span class="chip p2">P2</span> 为语句的紧急等级，<span class="chip must">必须</span>、<span class="chip should">应该</span>、<span class="chip could">可以</span> 为需求优先级，上标数字为参考文献编号。</p>
 <h2 id="summary" class="sec">方案摘要</h2>
 <p>本产品采用 <strong>EEG + 言语想象</strong> 的技术路线：使用者在脑中想象说出常用语句，系统通过非侵入式 EEG 采集设备识别是哪一条，再通过床旁显示屏、语音播报和照护端 App 输出，帮助气管插管、渐冻症（ALS）、脑卒中后构音障碍等无法开口说话的使用者与家属、护士沟通。产品分五期交付：每期新增 <strong>4 条需求语句</strong>，五期共用 <strong>“是 / 否”两条应答语句</strong>，累计覆盖 20 条高频需求。</p>
@@ -764,7 +764,7 @@ mark.mk{margin:0;padding:0;border:0}
 <h2 id="appendix-b" class="sec"><span class="no">B</span>其他术语</h2>
 <p>核心术语（EEG、言语想象、语料、语料外、任务态 / 空闲态等）见 1.5。</p>
 <div class="tbl"><table><colgroup><col style="width:24.0%"><col style="width:76.0%"></colgroup><thead><tr><th scope="col">术语</th><th scope="col">含义</th></tr></thead><tbody><tr><th scope="row">同步模式 / 异步模式</th><td>系统提示后再进行言语想象 / 使用者随时自主进行言语想象</td></tr><tr><th scope="row">言语想象指导语</th><td>为每条语句统一规定的言语想象方式，采集和日常使用时保持一致</td></tr><tr><th scope="row">试次</th><td>数据采集中一次“准备—提示—言语想象—休息”的完整过程</td></tr><tr><th scope="row">拒识</th><td>模型把握不足时不给出结果，判为“无法确定”</td></tr><tr><th scope="row">语料外检测（开集识别）</th><td>判断当前 EEG 是否不属于语料包中的任何语句</td></tr><tr><th scope="row">不应期</th><td>一次输出后的短时间内不再输出，防止重复</td></tr><tr><th scope="row">作答时间窗</th><td>照护者点击“开始作答”后，系统识别是 / 否的固定时段</td></tr><tr><th scope="row">代问</th><td>照护者在照护端选择候选问题后，由床旁屏显示并语音播报该问题</td></tr><tr><th scope="row">伪在线测试</th><td>用录制好的数据按真实时间顺序回放，模拟在线运行</td></tr><tr><th scope="row">ITR</th><td>信息传输率，单位为比特 / 分钟，脑机接口领域常用的效率指标</td></tr></tbody></table></div>
-<p class="doc-foot">脑机接口辅助沟通系统 产品需求文档 · v2.0 · 2026 年 10 月。上标 [n] 为参考文献编号；界面设计稿中的橙色圆形编号为标注，对应图中说明。</p>
+<p class="doc-foot">脑机接口辅助沟通系统五期方案 · v2.0 · 2026 年 10 月。上标 [n] 为参考文献编号；界面设计稿中的橙色圆形编号为标注，对应图中说明。</p>
 </main>
 </div>
 </body>
