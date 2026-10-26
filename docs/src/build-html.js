@@ -5,8 +5,8 @@
 const fs = require('fs');
 const path = require('path');
 const { figures, FIG_CSS } = require('./figures');
-const { meta, blocks, PHASES, PLABEL } = require('./content');
-const { parseInline } = require('./inline');
+const { meta, blocks, PHASES, PLABEL, REFS } = require('./content');
+const { parseInline, numberCitations, citeRanges } = require('./inline');
 const { light, dark, fonts, GOOGLE_FONTS, vars } = require('./theme');
 
 const OUT = path.join(__dirname, '..', '脑机接口五期产品方案.html');
@@ -15,11 +15,22 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 const CHIP_CLS = { P0: 'p0', P1: 'p1', P2: 'p2', 必做: 'must', 建议: 'should', 可选: 'could', 待决策: 'tbd' };
 
+const CITES = numberCitations(blocks, REFS);
+const refLink = (n) => `<a href="#ref-${n}">${n}</a>`;
+// 引文上标：连续三个及以上编号写成 1–3，其余用逗号分隔
+function cite(keys) {
+  const parts = citeRanges(keys.map((k) => CITES.num[k])).flatMap(([a, b]) =>
+    b - a >= 2 ? [`${refLink(a)}–${refLink(b)}`] : b > a ? [refLink(a), refLink(b)] : [refLink(a)]
+  );
+  return `<sup class="cite">[${parts.join(', ')}]</sup>`;
+}
+
 function inline(str) {
   return parseInline(str)
     .map((tk) => {
       if (tk.improve) return `<span class="tag">${esc(tk.text)}</span>`;
       if (tk.chip) return `<span class="chip ${CHIP_CLS[tk.chip]}">${esc(tk.text)}</span>`;
+      if (tk.cite) return cite(tk.cite);
       return tk.bold ? `<strong>${esc(tk.text)}</strong>` : esc(tk.text);
     })
     .join('');
@@ -88,6 +99,14 @@ function renderBlock(b) {
           .map(([t, lv]) => `<li><span class="phrase">${esc(t)}</span><span class="chip ${CHIP_CLS[lv]}" title="${PLABEL[lv]}">${lv}</span></li>`)
           .join('')}</ul><p class="phase-yn">＋ 是 / 否</p></article>`
       ).join('')}</div>`;
+    case 'refs':
+      return `<ol class="refs">${CITES.order
+        .map((k, i) => {
+          const r = REFS[k];
+          const doi = r.doi ? ` DOI: <a href="https://doi.org/${esc(r.doi)}" rel="noopener">${esc(r.doi)}</a>.` : '';
+          return `<li id="ref-${i + 1}"><span class="ref-no">[${i + 1}]</span><span>${esc(r.text)}${doi}</span></li>`;
+        })
+        .join('')}</ol>`;
     default:
       throw new Error('unknown block ' + b.t);
   }
@@ -226,6 +245,13 @@ tr.grp th{padding-top:14px;font:500 12.5px var(--font-mono);letter-spacing:.06em
 .fig figcaption{padding:10px 18px 14px;font-size:13.5px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line)}
 .fig-no{font-weight:700;color:var(--ink);margin-right:10px}
 
+.cite{font:500 11px/1 var(--font-mono);margin-left:1px;white-space:nowrap}
+.cite a{color:var(--accent)}
+.refs{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px;font-size:14px;line-height:1.65;max-width:var(--measure)}
+.refs li{display:grid;grid-template-columns:3.2em minmax(0,1fr);scroll-margin-top:16px}
+.refs li:target{background:var(--accent-soft);border-radius:6px}
+.ref-no{font:500 13px/1.65 var(--font-mono);color:var(--muted)}
+.refs a{overflow-wrap:anywhere}
 .doc-foot{margin-top:72px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 
 @media (max-width:1080px){
@@ -289,7 +315,7 @@ ${eegTrace()}
 ${toc()}
 <main>
 ${body}
-<p class="doc-foot">${esc(meta.title)} · ${esc(meta.version)} · ${esc(meta.date)}。标注“新增 / 优化”的内容为本版在原方案思路上提出的建议，待评审确认。</p>
+<p class="doc-foot">${esc(meta.title)} · ${esc(meta.version)} · ${esc(meta.date)}。标注“新增 / 优化”的内容为本版在原方案思路上提出的建议，待评审确认；上标 [n] 为参考文献编号。</p>
 </main>
 </div>
 </body>

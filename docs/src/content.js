@@ -25,6 +25,46 @@ const PHASES = [
 
 const PLABEL = { P0: '紧急', P1: '不适', P2: '日常' };
 
+// 参考文献（GB/T 7714—2015 格式）。正文用 [@key] 引用，编号按首次出现顺序自动生成。
+// 每条均已核对作者、题名、刊名与年份；无法核实的卷期页码一律省略。
+const REFS = {
+  tenhoorn2016: { text: 'TEN HOORN S, ELBERS P W, GIRBES A R, et al. Communicating with conscious and mechanically ventilated critically ill patients: a systematic review[J]. Critical Care, 2016, 20(1): 333.', doi: '10.1186/s13054-016-1483-2' },
+  huggins2011: { text: 'HUGGINS J E, WREN P A, GRUIS K L. What would brain-computer interface users want? Opinions and priorities of potential users with amyotrophic lateral sclerosis[J]. Amyotrophic Lateral Sclerosis, 2011, 12: 318-324.' },
+  panachakel2021: { text: 'PANACHAKEL J T, RAMAKRISHNAN A G. Decoding covert speech from EEG: a comprehensive review[J]. Frontiers in Neuroscience, 2021, 15: 642251.', doi: '10.3389/fnins.2021.642251' },
+  lopez2022: { text: 'LOPEZ-BERNAL D, BALDERAS D, PONCE P, et al. A state-of-the-art review of EEG-based imagined speech decoding[J]. Frontiers in Human Neuroscience, 2022, 16: 867281.', doi: '10.3389/fnhum.2022.867281' },
+  goncharova2003: { text: 'GONCHAROVA I I, MCFARLAND D J, VAUGHAN T M, et al. EMG contamination of EEG: spectral and topographical characteristics[J]. Clinical Neurophysiology, 2003, 114: 1580-1593.' },
+  mason2000: { text: 'MASON S G, BIRCH G E. A brain-controlled switch for asynchronous control applications[J]. IEEE Transactions on Biomedical Engineering, 2000, 47(10): 1297-1307.', doi: '10.1109/10.871402' },
+  townsend2004: { text: 'TOWNSEND G, GRAIMANN B, PFURTSCHELLER G. Continuous EEG classification during motor imagery: simulation of an asynchronous BCI[J]. IEEE Transactions on Neural Systems and Rehabilitation Engineering, 2004, 12(2): 258-265.', doi: '10.1109/TNSRE.2004.827220' },
+  geifman2017: { text: 'GEIFMAN Y, EL-YANIV R. Selective classification for deep neural networks[C]//Advances in Neural Information Processing Systems 30 (NeurIPS 2017). 2017.' },
+  scheirer2013: { text: 'SCHEIRER W J, DE REZENDE ROCHA A, SAPKOTA A, et al. Toward open set recognition[J]. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2013, 35(7): 1757-1772.', doi: '10.1109/TPAMI.2012.256' },
+  hendrycks2019: { text: 'HENDRYCKS D, MAZEIKA M, DIETTERICH T. Deep anomaly detection with outlier exposure[C]//International Conference on Learning Representations (ICLR 2019). 2019.' },
+  guger2017: { text: 'GUGER C, SPATARO R, ALLISON B Z, et al. Complete locked-in and locked-in patients: command following assessment and communication with vibro-tactile P300 and motor imagery brain-computer interface tools[J]. Frontiers in Neuroscience, 2017, 11: 251.', doi: '10.3389/fnins.2017.00251' },
+  lee2020: { text: 'LEE S H, LEE M, LEE S W. Neural decoding of imagined speech and visual imagery as intuitive paradigms for BCI communication[J]. IEEE Transactions on Neural Systems and Rehabilitation Engineering, 2020, 28(12): 2647-2659.', doi: '10.1109/TNSRE.2020.3040289' },
+  jeong2022: { text: 'JEONG J H, CHO J H, LEE Y E, et al. 2020 International brain-computer interface competition: a review[J]. Frontiers in Human Neuroscience, 2022, 16: 898300.', doi: '10.3389/fnhum.2022.898300' },
+  zhang2024: { text: 'ZHANG Z, DING X, BAO Y, et al. Chisco: an EEG-based BCI dataset for decoding of imagined speech[J]. Scientific Data, 2024, 11: 1265.', doi: '10.1038/s41597-024-04114-1' },
+  shenoy2006: { text: 'SHENOY P, KRAULEDAT M, BLANKERTZ B, et al. Towards adaptive classification for BCI[J]. Journal of Neural Engineering, 2006, 3(1): R13-R23.', doi: '10.1088/1741-2560/3/1/R02' },
+  kubler2014: { text: 'KÜBLER A, HOLZ E M, RICCIO A, et al. The user-centered design as novel perspective for evaluating the usability of BCI-controlled applications[J]. PLoS ONE, 2014, 9(12): e112392.', doi: '10.1371/journal.pone.0112392' },
+  nieto2022: { text: 'NIETO N, PETERSON V, RUFINER H L, et al. Thinking out loud, an open-access EEG-based BCI dataset for inner speech recognition[J]. Scientific Data, 2022, 9: 52.', doi: '10.1038/s41597-022-01147-2' },
+  porbadnigk2009: { text: 'PORBADNIGK A, WESTER M, CALLIESS J P, et al. EEG-based speech recognition: impact of temporal effects[C]//Proceedings of the International Conference on Bio-inspired Systems and Signal Processing (BIOSIGNALS 2009). 2009.' },
+  jasper1958: { text: 'JASPER H H. The ten-twenty electrode system of the International Federation[J]. Electroencephalography and Clinical Neurophysiology, 1958, 10: 371-375.' },
+  barachant2012: { text: 'BARACHANT A, BONNET S, CONGEDO M, et al. Multiclass brain-computer interface classification by Riemannian geometry[J]. IEEE Transactions on Biomedical Engineering, 2012, 59(4): 920-928.' },
+  lawhern2018: { text: 'LAWHERN V J, SOLON A J, WAYTOWICH N R, et al. EEGNet: a compact convolutional neural network for EEG-based brain-computer interfaces[J]. Journal of Neural Engineering, 2018, 15(5): 056013.', doi: '10.1088/1741-2552/aace8c' },
+  ang2008: { text: 'ANG K K, CHIN Z Y, ZHANG H, et al. Filter bank common spatial pattern (FBCSP) in brain-computer interface[C]//2008 IEEE International Joint Conference on Neural Networks. 2008: 2390-2397.', doi: '10.1109/IJCNN.2008.4634130' },
+  schirrmeister2017: { text: 'SCHIRRMEISTER R T, SPRINGENBERG J T, FIEDERER L D J, et al. Deep learning with convolutional neural networks for EEG decoding and visualization[J]. Human Brain Mapping, 2017, 38(11): 5391-5420.', doi: '10.1002/hbm.23730' },
+  song2023: { text: 'SONG Y, ZHENG Q, LIU B, et al. EEG Conformer: convolutional transformer for EEG decoding and visualization[J]. IEEE Transactions on Neural Systems and Rehabilitation Engineering, 2023, 31: 710-719.', doi: '10.1109/TNSRE.2022.3230250' },
+  wu2022: { text: 'WU D, XU Y, LU B L. Transfer learning for EEG-based brain-computer interfaces: a review of progress made since 2016[J]. IEEE Transactions on Cognitive and Developmental Systems, 2022, 14(1).', doi: '10.1109/TCDS.2020.3007453' },
+  guo2017: { text: 'GUO C, PLEISS G, SUN Y, et al. On calibration of modern neural networks[C]//Proceedings of the 34th International Conference on Machine Learning (PMLR 70). 2017: 1321-1330.' },
+  brooke1996: { text: 'BROOKE J. SUS: a "quick and dirty" usability scale[M]//JORDAN P W, THOMAS B, WEERDMEESTER B A, et al. Usability Evaluation in Industry. London: Taylor & Francis, 1996: 189-194.' },
+  hart1988: { text: 'HART S G, STAVELAND L E. Development of NASA-TLX (Task Load Index): results of empirical and theoretical research[J]. Advances in Psychology, 1988, 52: 139-183.', doi: '10.1016/S0166-4115(08)62386-9' },
+  wolpaw2002: { text: 'WOLPAW J R, BIRBAUMER N, MCFARLAND D J, et al. Brain-computer interfaces for communication and control[J]. Clinical Neurophysiology, 2002, 113(6): 767-791.' },
+  thompson2014: { text: 'THOMPSON D E, QUITADAMO L R, MAINARDI L, et al. Performance measurement for brain-computer or brain-machine interfaces: a tutorial[J]. Journal of Neural Engineering, 2014, 11(3): 035001.' },
+  nmpa2024: { text: '国务院. 医疗器械监督管理条例[Z]. 2000 年公布，2020 年 12 月 21 日修订通过（国务院令第 739 号），2024 年 12 月 6 日第二次修订.' },
+  nhc2023: { text: '国家卫生健康委, 教育部, 科技部, 等. 涉及人的生命科学和医学研究伦理审查办法: 国卫科教发〔2023〕4 号[Z]. 2023-02-18.' },
+  most2024: { text: '科学技术部. 脑机接口研究伦理指引[Z]. 2024-02-02.' },
+  pipl2021: { text: '全国人民代表大会常务委员会. 中华人民共和国个人信息保护法[Z]. 2021-08-20.' },
+  beukelman2020: { text: 'BEUKELMAN D R, LIGHT J C. Augmentative and alternative communication: supporting children and adults with complex communication needs[M]. 5th ed. Baltimore: Paul H. Brookes Publishing, 2020.' },
+};
+
 const blocks = [
   // ───────────── 摘要 ─────────────
   { t: 'h1', no: '', text: '方案摘要', id: 'summary' },
@@ -73,6 +113,10 @@ const blocks = [
   { t: 'h1', no: '1', text: '产品概述', id: 'overview' },
   { t: 'h2', no: '1.1', text: '使用对象与角色', id: 'roles' },
   {
+    t: 'p',
+    text: '机械通气患者因气管插管普遍存在沟通困难，现有辅助沟通工具在 ICU 中却使用不多[@tenhoorn2016]。对 ALS 患者的调查显示，潜在使用者对脑机接口有明确需求，同时对识别准确率、速度和误触发提出了具体要求[@huggins2011]。',
+  },
+  {
     t: 'table',
     widths: [0.16, 0.48, 0.36],
     head: ['角色', '说明', '在系统中做什么'],
@@ -85,7 +129,7 @@ const blocks = [
   { t: 'h2', no: '1.2', text: '技术路线与术语约定', id: 'terms' },
   {
     t: 'p',
-    text: '本产品的技术路线为 **EEG + 言语想象**：使用者在脑中想象说出某条语句，系统从头皮 EEG 中识别是哪一条。全文统一使用下表术语，其他术语见附录 B。',
+    text: '本产品的技术路线为 **EEG + 言语想象**：使用者在脑中想象说出某条语句，系统从头皮 EEG 中识别是哪一条。该方向已有较多研究和公开数据集，但受 EEG 信噪比限制，实时可用的言语想象脑机接口仍处于早期阶段[@panachakel2021,lopez2022]，这也是本方案设置“无法确定”和是 / 否兜底的原因。全文统一使用下表术语，其他术语见附录 B。',
   },
   {
     t: 'table',
@@ -170,12 +214,12 @@ const blocks = [
     t: 'ol',
     items: [
       '**预处理与分窗。** 原始 EEG 经滤波、去伪迹后，按固定长度的滑动窗口持续送入模型。',
-      '**信号质量门控 {+新增}。** 某个窗口信号不合格（电极脱落、强肌电或运动伪迹）时不参与识别；连续不合格则暂停输出并提示照护者检查佩戴，避免把噪声识别成某条语句。',
-      '**任务态 / 空闲态。** 判断使用者此刻是否在进行言语想象。空闲态什么也不输出，继续监测下一窗口。只有连续多个窗口都判为任务态才进入后续识别 {+优化}，以减少误触发。',
+      '**信号质量门控 {+新增}。** 某个窗口信号不合格（电极脱落、强肌电或运动伪迹）时不参与识别；连续不合格则暂停输出并提示照护者检查佩戴，避免把噪声识别成某条语句。面部肌电即使很弱也能在头皮记录到，且频谱与 EEG 的 β 频段重叠[@goncharova2003]。',
+      '**任务态 / 空闲态。** 判断使用者此刻是否在进行言语想象。空闲态什么也不输出，继续监测下一窗口。只有连续多个窗口都判为任务态才进入后续识别 {+优化}，以减少误触发。这属于异步脑机接口中的空闲态（无控制状态）检测问题[@mason2000]。',
       '**一级分组。** 判断使用者是在提出需求（4 条需求语句之一），还是在应答（是 / 否）。',
       '**应答类。** 进入是 / 否二分类，结果直接输出。',
       '**需求类。** 进入 4+1 分类：4 条需求语句，加一类“无法确定”。“无法确定”的判定方式见 3.2。',
-      '**确定。** 输出对应语句。若为 P0 紧急语句，同时触发声光报警和推送 {+新增}。每次输出后设置几秒不应期，避免同一意图被重复输出 {+新增}。',
+      '**确定。** 输出对应语句。若为 P0 紧急语句，同时触发声光报警和推送 {+新增}。每次输出后设置几秒不应期，避免同一意图被重复输出 {+新增}。“驻留时间 + 不应期”是异步脑机接口抑制误触发的常用做法[@townsend2004]。',
       '**无法确定。** 进入确认模式：模型切换为是 / 否二分类，自动触发是 / 否功能，同时接收使用者新的 EEG 数据（见 2.3）。',
     ],
   },
@@ -191,7 +235,7 @@ const blocks = [
     items: [
       '系统播报并在照护端显示“没有识别清楚，请向使用者提问”，同时列出可能性最高的 2 个候选，例如“我饿了？”“我头痛？” {+优化}。',
       '照护者提问。优先问系统给出的候选；都不是时，按附录 A 的提问指引从大类问到具体。',
-      '照护者问完后点击“开始作答” {+优化}。系统据此锁定作答时间窗，只在这段时间内识别是 / 否，作答段的 EEG 就不会和无关的 EEG 混在一起。',
+      '照护者问完后点击“开始作答” {+优化}。系统据此锁定作答时间窗，只在这段时间内识别是 / 否，作答段的 EEG 就不会和无关的 EEG 混在一起。有提示的同步识别知道任务何时开始，比使用者随时自主发起的异步识别更容易[@townsend2004]。',
       '使用者对“是”或“否”进行言语想象，系统播报结果。',
       '答“是”：需求确认，系统记录本次确认的内容和对应数据，退出确认模式。答“否”：照护者继续提问。',
       '一段时间内无人操作，系统自动退出确认模式，回到自由识别；照护者也可以随时手动结束。',
@@ -288,14 +332,14 @@ const blocks = [
   {
     t: 'ol',
     items: [
-      '**置信度拒识：** 最高类别的概率低于阈值，或第一名与第二名的差距过小。',
-      '**语料外检测（开集识别）：** 当前 EEG 与语料包中任何语句的特征分布都不像。',
-      '**“其他”类得分最高：** 采集时让被试对语料外的语句进行言语想象，专门训练一个“其他”类。',
+      '**置信度拒识：** 最高类别的概率低于阈值，或第一名与第二名的差距过小（选择性分类）[@geifman2017]。',
+      '**语料外检测（开集识别）：** 当前 EEG 与语料包中任何语句的特征分布都不像[@scheirer2013]。',
+      '**“其他”类得分最高：** 采集时让被试对语料外的语句进行言语想象，专门训练一个“其他”类；用辅助的“离群”数据训练能明显提升异常输入的检出能力[@hendrycks2019]。',
     ],
   },
   {
     t: 'p',
-    text: '阈值按“宁可多问一句，也不输出错的”原则设定：用离线数据画出“输出准确率—无法确定比例”曲线，在照护者可接受的提问频率内选取输出准确率最高的点。P0 语句单独设阈值（见 3.3）。',
+    text: '阈值按“宁可多问一句，也不输出错的”原则设定：用离线数据画出“输出准确率—无法确定比例”曲线（即风险—覆盖曲线[@geifman2017]），在照护者可接受的提问频率内选取输出准确率最高的点。P0 语句单独设阈值（见 3.3）。',
   },
 
   { t: 'h2', no: '3.3', text: '紧急语句的安全设计（C1、C2）', id: 'safety' },
@@ -320,7 +364,7 @@ const blocks = [
       '**跨期共用、数据累积。** 五期共用一个是 / 否模型，每期都补采是 / 否数据，模型随期次持续变好。',
       '**锁定作答时间窗。** 照护者点击“开始作答”后，系统只在随后的固定时间窗内识别，相当于把异步问题变成更容易的同步问题。',
       '**“否”必须是主动作答。** 不能把“没反应”当作“否”，否则空闲状态会被误判为否定。时间窗内未检测到作答时，系统提示“未作答，请再问一次”。',
-      '**备选范式。** 是 / 否同样采用言语想象。如果准确率达不到要求，可评估备选范式作为补充：运动想象（如想象握右手表示“是”），或在使用者保留眨眼、眼动能力时结合眼电（EOG）。备选范式超出当前 EEG + 言语想象的技术路线，需单独评估立项。',
+      '**备选范式。** 是 / 否同样采用言语想象。如果准确率达不到要求，可评估备选范式作为补充：运动想象（如想象握右手表示“是”）、振动触觉 P300，或在使用者保留眨眼、眼动能力时结合眼电（EOG）。Guger 等在闭锁综合征患者中用振动触觉 P300 和运动想象实现了是 / 否沟通，其中运动想象能用起来的患者更少[@guger2017]。备选范式超出当前 EEG + 言语想象的技术路线，需单独评估立项。',
     ],
   },
 
@@ -328,9 +372,10 @@ const blocks = [
   {
     t: 'ul',
     items: [
-      '**每期只做 4 条，后期按场景切换。** 基于 EEG 的言语想象分类准确率随类别数增加而明显下降，不建议最终把 20 条放进同一个分类器。第五期起支持按场景切换语料包，例如“身体不适包”“护理包”“环境包”，由照护者或使用者通过是 / 否选择。',
+      '**每期只做 4 条，后期按场景切换。** 基于 EEG 的言语想象分类准确率随类别数增加而下降[@lee2020]，不建议最终把 20 条放进同一个分类器。第五期起支持按场景切换语料包，例如“身体不适包”“护理包”“环境包”，由照护者或使用者通过是 / 否选择。',
       '**同期语句尽量拉开差异。** 多数语句以“我”开头，前半句几乎相同，真正有区分度的是后半句的关键词。选词时尽量让同一期 4 条在语义、字数和联想画面上差别大。',
       '**统一言语想象指导语。** 为每条语句写明言语想象的方式（如想象说出的语速和节奏、是否同时想象画面），并要求不发声、不动嘴唇和舌头；采集和日常使用时保持一致，否则训练和使用时的 EEG 模式会不一致。',
+      '**参考同类语料。** 国外同类研究也以患者沟通短语为语料：Lee 等采用 12 个单词 / 短语（含 help me、pain、toilet、TV、water、yes 等）加休息态共 13 类[@lee2020]；2020 年国际脑机接口竞赛的言语想象赛道使用 hello、help me、stop、thank you、yes 五个短语[@jeong2022]。中文方面，Chisco 数据集收录了 39 个语义类别、6000 余条日常短语的言语想象 EEG[@zhang2024]，可作为中文采集范式和算法验证的参考。',
       '**评估期次顺序。** “快来人！”在第一期，但“我呼吸困难”“我要吸痰”分别在第二、三期。若目标场景是 ICU 或呼吸科，建议评估将两者提前。',
     ],
   },
@@ -338,7 +383,7 @@ const blocks = [
   { t: 'h2', no: '3.6', text: '数据闭环（E1、E2）', id: 'flywheel' },
   {
     t: 'p',
-    text: '确认模式不仅是兜底，也是持续获取标注数据的来源：照护者问“你是不是想吃东西？”，使用者答“是”，这一段 EEG 就自动带上了可信的标签。',
+    text: '确认模式不仅是兜底，也是持续获取标注数据的来源：照护者问“你是不是想吃东西？”，使用者答“是”，这一段 EEG 就自动带上了可信的标签。EEG 存在明显的跨天非平稳性，使用中的自适应更新能显著提升性能[@shenoy2006]。',
   },
   { t: 'fig', fig: 'fig5', no: 5, minw: 680, caption: '数据闭环。确认结果自动成为带标签样本，用于个人模型和公共模型的更新；确认过程中问到的语料外需求，为下一期选词提供依据。' },
 
@@ -349,8 +394,8 @@ const blocks = [
     t: 'ul',
     items: [
       '**平台先行，语料叠加。** 第一期投入最大，建成可复用的平台和公共模块；第二至五期以“新增语料包 + 模型迭代”为主，周期逐期缩短。',
-      '**先同步，后异步。** 先做“系统提示后作答”的同步模式，验证识别能力；再过渡到使用者随时自主表达的异步模式。',
-      '**先健康被试，后目标使用者。** 用健康被试打磨范式和算法，但第一期就要纳入目标使用者，避免模型只适用于健康人。',
+      '**先同步，后异步。** 先做“系统提示后作答”的同步模式，验证识别能力；再过渡到使用者随时自主进行言语想象的异步模式[@mason2000,townsend2004]。',
+      '**先健康被试，后目标使用者。** 用健康被试打磨范式和算法，但第一期就要纳入目标使用者，避免模型只适用于健康人；评价时以目标使用者的实际使用效果为准[@kubler2014]。',
       '**先离线，再在线。** 离线评估达标后，先用录制数据做伪在线回放测试，再做真实的在线闭环测试。',
       '**阶段门控制。** 每期设 4 个评审门，未达标不进入下一环节。',
       '**交叠推进。** 第 N 期进入验证时，第 N+1 期即可开始语料定义和数据采集。',
@@ -400,7 +445,7 @@ const blocks = [
   { t: 'h2', no: '4.4', text: '数据采集要点', id: 'data' },
   {
     t: 'p',
-    text: '单个试次建议采用下表结构。各段时长为示例，需通过预实验确定；休息时长建议随机化，避免使用者形成节律性预期。',
+    text: '单个试次建议采用下表结构。各段时长为示例，需通过预实验确定；休息时长建议随机化，避免使用者形成节律性预期。公开的言语想象数据集可作为范式设计的参考[@jeong2022,nieto2022,zhang2024]。',
   },
   {
     t: 'table',
@@ -418,7 +463,7 @@ const blocks = [
     widths: [0.18, 0.3, 0.52],
     head: ['数据类型', '用途', '采集要点'],
     rows: [
-      ['需求语句（4 条）', '4+1 分类', '每条足量试次，随机顺序，分多次会话采集'],
+      ['需求语句（4 条）', '4+1 分类', '每条足量试次，分多次会话采集；必须随机顺序呈现，按语句分块采集会让模型学到时间相关的伪迹而非语句本身[@porbadnigk2009]'],
       ['是 / 否', '是 / 否分类（跨期共用）', '每期都补采，样本随期次累积'],
       ['空闲态', '任务态 / 空闲态判定', '不仅采安静休息，还要采有人交谈、看电视、护理操作等真实干扰下的“未表达”状态'],
       ['语料外“其他”', '“无法确定”判定、语料外检测', '让被试对不在本期语料包内的语句进行言语想象，如往期语句或无关语句'],
@@ -426,7 +471,7 @@ const blocks = [
   },
   {
     t: 'p',
-    text: '每次采集同时记录：电极布局（如国际 10-20 系统导联位置）、采样率、设备型号与固件版本、会话时间，以及被试状态（疲劳程度、用药、体位等），便于后续分析跨天和跨人差异。',
+    text: '每次采集同时记录：电极布局（如国际 10-20 系统导联位置[@jasper1958]）、采样率、设备型号与固件版本、会话时间，以及被试状态（疲劳程度、用药、体位等），便于后续分析跨天和跨人差异。',
   },
 
   { t: 'h2', no: '4.5', text: '模型方案', id: 'model' },
@@ -435,9 +480,9 @@ const blocks = [
     widths: [0.15, 0.25, 0.3, 0.3],
     head: ['模型', '输入 → 输出', '说明', '可选方法（基线 → 进阶）'],
     rows: [
-      ['任务态 / 空闲态', '滑动窗口 → 任务 / 空闲及概率', '误触发的第一道关口；跨期共用', '频带能量 + LDA、黎曼几何（切空间 + 逻辑回归）→ EEGNet 等轻量网络'],
+      ['任务态 / 空闲态', '滑动窗口 → 任务 / 空闲及概率', '误触发的第一道关口；跨期共用', '频带能量 + LDA、黎曼几何[@barachant2012] → EEGNet 等轻量网络[@lawhern2018]'],
       ['一级分组', '任务态窗口 → 需求类 / 应答类', '结合对话上下文先验（A4）', '同上'],
-      ['需求 4+1', '需求类窗口 → 4 条语句 / 无法确定', '每期一个；含拒识和语料外检测', 'FBCSP、黎曼几何 → EEGNet、ShallowConvNet、Transformer 类模型'],
+      ['需求 4+1', '需求类窗口 → 4 条语句 / 无法确定', '每期一个；含拒识和语料外检测', 'FBCSP[@ang2008]、黎曼几何 → EEGNet、ShallowConvNet[@schirrmeister2017]、EEG Conformer 等 Transformer 类模型[@song2023]'],
       ['是 / 否', '作答窗口 → 是 / 否', '跨期共用，数据持续累积', '同上；准确率不足时评估备选范式（见 3.4）'],
     ],
   },
@@ -445,9 +490,9 @@ const blocks = [
     t: 'ul',
     items: [
       '**结构：** 四个任务可共用一个特征提取主干，各接一个输出头。新的一期只需新增“需求 4+1”输出头并微调，便于复用和部署。',
-      '**个体化：** 跨被试预训练模型 + 个人校准数据微调 + 使用中在线自适应（E1）。',
-      '**置信度标定：** 先对模型输出概率做标定（如温度缩放），再设阈值，使“置信度 90%”在实际中确实接近 90% 正确。',
-      '**防止“假解码”：** 设置对照实验，确认模型依赖的是 EEG 而不是面部肌电或眼动伪迹。言语想象时若不自觉地动嘴唇、舌头，就会产生肌电。',
+      '**个体化：** 跨被试预训练模型 + 个人校准数据微调 + 使用中在线自适应（E1）；迁移学习是缩短新使用者校准时间的主要手段[@wu2022,shenoy2006]。',
+      '**置信度标定：** 先对模型输出概率做标定（如温度缩放[@guo2017]），再设阈值，使“置信度 90%”在实际中确实接近 90% 正确。',
+      '**防止“假解码”：** 设置对照实验，确认模型依赖的是 EEG 而不是面部肌电或眼动伪迹。言语想象时若不自觉地动嘴唇、舌头，就会产生肌电[@goncharova2003]。早期研究曾发现，按语句分块采集时识别率明显高于随机呈现，原因是模型学到了时间相关的伪迹[@porbadnigk2009]。',
       '**实时性：** 单次判断的计算延迟要远小于滑动窗口的步长，能在床旁主机或边缘设备上流畅运行。',
     ],
   },
@@ -475,20 +520,20 @@ const blocks = [
     widths: [0.22, 0.42, 0.36],
     head: ['指标', '含义', '设定建议'],
     rows: [
-      ['空闲态误触发率', '使用者没有表达时，系统错误输出的次数（次 / 小时）', '最影响照护者信任的指标，作为每期发布的硬门槛'],
-      ['任务态检出率与延迟', '使用者开始表达后被正确检出的比例和所需时间', '延迟以照护者可接受为准'],
-      ['输出准确率', '系统给出确定输出时的正确率', '优先保证；宁可多判“无法确定”'],
+      ['空闲态误触发率', '使用者没有进行言语想象时，系统错误输出的次数（次 / 小时）', '最影响照护者信任的指标，作为每期发布的硬门槛。ALS 患者调查中，84% 的受访者可接受“待机时误触发不超过每 2–4 小时一次”[@huggins2011]'],
+      ['任务态检出率与延迟', '使用者开始言语想象后被正确检出的比例和所需时间', '延迟以照护者可接受为准'],
+      ['输出准确率', '系统给出确定输出时的正确率', '优先保证；宁可多判“无法确定”。同一调查中，84% 的受访者可接受不低于 90% 的识别准确率[@huggins2011]'],
       ['“无法确定”比例', '需求识别中判为无法确定的比例', '与输出准确率一起看，据此选阈值'],
       ['是 / 否准确率', '作答时间窗内是 / 否的正确率', '兜底能力，要求最高'],
       ['P0 召回率', '紧急语句被识别（含经确认识别）的比例', '单独统计，要求高于普通语句'],
       ['端到端沟通成功率与耗时', '从使用者想表达到照护者明白的成功比例和平均时间（含确认轮次）', '最能反映产品价值的综合指标'],
       ['校准时长', '每次使用前校准所需时间', '逐期缩短'],
-      ['使用体验', '使用者与照护者的满意度和负担（如 SUS、NASA-TLX 量表）', '每期验证必测'],
+      ['使用体验', '使用者与照护者的满意度和负担（如 SUS[@brooke1996]、NASA-TLX[@hart1988] 量表）', '每期验证必测；按有效性、效率、满意度三个维度评价[@kubler2014]'],
     ],
   },
   {
     t: 'p',
-    text: '具体目标值建议在第一期取得基线数据后确定，此后每期不低于上一期。信息传输率（ITR，比特 / 分钟）可作为与文献对比的参考，但产品决策应以端到端沟通成功率和耗时为准。',
+    text: '具体目标值建议在第一期取得基线数据后确定，此后每期不低于上一期。信息传输率（ITR，比特 / 分钟）[@wolpaw2002]可作为与文献对比的参考，但产品决策应以端到端沟通成功率和耗时为准；性能报告建议遵循 Thompson 等提出的统一规范[@thompson2014]。',
   },
   { t: 'h2', no: '5.2', text: '主要风险与应对', id: 'risk' },
   {
@@ -496,16 +541,20 @@ const blocks = [
     widths: [0.26, 0.24, 0.5],
     head: ['风险', '影响', '应对'],
     rows: [
-      ['非侵入式 EEG 信噪比低，言语想象识别难度大', '准确率达不到预期', '每期只做少量类别；“无法确定”加是 / 否兜底；同步模式先行；个体化校准'],
-      ['个体差异大，同一人跨天信号漂移', '换人、换天后性能下降', '每次使用前快速校准；在线自适应；跨被试预训练'],
+      ['非侵入式 EEG 信噪比低，言语想象识别难度大[@lopez2022]', '准确率达不到预期', '每期只做少量类别；“无法确定”加是 / 否兜底；同步模式先行；个体化校准'],
+      ['个体差异大，同一人跨天信号漂移', '换人、换天后性能下降', '每次使用前快速校准；在线自适应[@shenoy2006]；跨被试预训练[@wu2022]'],
       ['健康被试与目标使用者差异', '实验室结果无法落地', '第一期即纳入目标使用者'],
-      ['肌电、眼动伪迹', '模型学到的是伪迹，而不是言语想象相关的神经活动', '伪迹检测与对照实验'],
+      ['肌电、眼动伪迹', '模型学到的是伪迹，而不是言语想象相关的神经活动', '伪迹检测与对照实验；随机顺序采集[@goncharova2003,porbadnigk2009]'],
       ['误触发', '照护者不再相信输出', '多窗口确认、不应期；误触发率作为发布门槛'],
       ['紧急需求漏报', '安全风险', 'P0 分级与报警；明确不替代医疗监护'],
       ['使用者疲劳', '长时间使用后准确率下降', '疲劳提示，合理安排使用时段'],
-      ['合规与隐私', '上市受阻；数据泄露', '尽早开展医疗器械分类界定，按要求做伦理审查和临床评价；EEG 与健康数据按敏感个人信息管理，采集需知情同意，存储和传输加密，上传前脱敏'],
+      ['合规与隐私', '上市受阻；数据泄露', '尽早开展医疗器械分类界定[@nmpa2024]，按要求做伦理审查和临床评价[@nhc2023,most2024]；EEG 与健康数据按敏感个人信息管理[@pipl2021]，采集需知情同意，存储和传输加密，上传前脱敏'],
     ],
   },
+
+  // ───────────── 参考文献 ─────────────
+  { t: 'h1', no: '', text: '参考文献', id: 'references' },
+  { t: 'refs' },
 
   // ───────────── 附录 ─────────────
   { t: 'h1', no: 'A', text: '附录 A　照护者提问指引', id: 'appendix-a' },
@@ -523,7 +572,7 @@ const blocks = [
       ['“是想让我帮你做什么吗？”', '“要调整姿势 / 坐起来？”“要吃东西 / 喝水？”“要清洁 / 上厕所？”“要按摩？”'],
       ['“是周围环境让你不舒服吗？”', '“太吵？”“太亮？”“太冷或太热？”“要关门 / 开窗？”'],
       ['“是想做点什么或见什么人吗？”', '“看电视？”“出去透气？”“想见家人？”'],
-      ['以上都不是', '使用拼音板或字母板：照护者逐行、逐个指读，使用者在正确的一项答“是”，逐字拼出想说的话'],
+      ['以上都不是', '使用拼音板或字母板：照护者逐行、逐个指读，使用者在正确的一项答“是”，逐字拼出想说的话（辅助沟通中的伴随扫描法[@beukelman2020]）'],
     ],
   },
   {
@@ -555,4 +604,4 @@ const blocks = [
   },
 ];
 
-module.exports = { meta, blocks, PHASES, PLABEL };
+module.exports = { meta, blocks, PHASES, PLABEL, REFS };

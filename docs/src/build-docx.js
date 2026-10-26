@@ -6,10 +6,12 @@ const fs = require('fs');
 const path = require('path');
 const {
   Document, Packer, Paragraph, TextRun, AlignmentType, Table, TableRow, TableCell, WidthType, ShadingType,
-  BorderStyle, ImageRun, Header, Footer, PageNumber, LevelFormat, Bookmark, InternalHyperlink, HeadingLevel, VerticalAlign, LineRuleType, BookmarkStart, BookmarkEnd,
+  BorderStyle, ImageRun, Header, Footer, PageNumber, LevelFormat, Bookmark, InternalHyperlink, HeadingLevel, VerticalAlign, LineRuleType, BookmarkStart, BookmarkEnd, ExternalHyperlink,
 } = require('docx');
-const { meta, blocks, PHASES, PLABEL } = require('./content');
-const { parseInline } = require('./inline');
+const { meta, blocks, PHASES, PLABEL, REFS } = require('./content');
+const { parseInline, numberCitations, citeRanges } = require('./inline');
+
+const CITES = numberCitations(blocks, REFS);
 const { light } = require('./theme');
 
 const OUT = path.join(__dirname, '..', '脑机接口五期产品方案.docx');
@@ -50,8 +52,24 @@ function bookmark(id, children) {
   return b;
 }
 
+// 引文上标，每个编号链接到文末对应条目；连续三个及以上编号写成 1–3
+function citeRuns(keys) {
+  const sup = (text) => new TextRun({ text, superScript: true, color: C.accent });
+  const link = (n) => new InternalHyperlink({ anchor: bm(`ref-${n}`), children: [sup(String(n))] });
+  const out = [sup('[')];
+  citeRanges(keys.map((k) => CITES.num[k])).forEach(([a, b], i) => {
+    if (i) out.push(sup(', '));
+    if (b - a >= 2) out.push(link(a), sup('–'), link(b));
+    else if (b > a) out.push(link(a), sup(', '), link(b));
+    else out.push(link(a));
+  });
+  out.push(sup(']'));
+  return out;
+}
+
 function runs(str, base = {}) {
-  return parseInline(str).map((tk) => {
+  return parseInline(str).flatMap((tk) => {
+    if (tk.cite) return citeRuns(tk.cite);
     if (tk.improve)
       return new TextRun({ text: ` ${tk.text} `, bold: true, color: C.improve, size: 17, shading: { type: ShadingType.CLEAR, fill: C.improveSoft, color: 'auto' } });
     if (tk.chip) {
@@ -259,6 +277,18 @@ function renderBlock(b) {
       return figure(b);
     case 'phases':
       return phases();
+    case 'refs':
+      return CITES.order.map((k, i) => {
+        const r = REFS[k];
+        const children = [bookmark(`ref-${i + 1}`, [new TextRun({ text: `[${i + 1}]`, color: C.muted, size: 19 })]), new TextRun({ text: `\t${r.text}`, size: 19 })];
+        if (r.doi)
+          children.push(
+            new TextRun({ text: ' DOI: ', size: 19 }),
+            new ExternalHyperlink({ link: `https://doi.org/${r.doi}`, children: [new TextRun({ text: r.doi, color: C.accent, size: 19 })] }),
+            new TextRun({ text: '.', size: 19 })
+          );
+        return new Paragraph({ children, indent: { left: 620, hanging: 620 }, tabStops: [{ type: 'left', position: 620 }], spacing: { after: 80, line: 300 } });
+      });
     default:
       throw new Error('unknown block ' + b.t);
   }
@@ -292,7 +322,7 @@ function cover() {
         ...runs('{+新增}'),
         new TextRun({ text: '或', size: 18, color: C.muted }),
         ...runs('{+优化}'),
-        new TextRun({ text: '标记的内容，是本版在原方案思路上提出的建议，待评审确认。图中虚线绿框同理。', size: 18, color: C.muted }),
+        new TextRun({ text: '标记的内容，是本版在原方案思路上提出的建议，待评审确认。图中虚线绿框同理。文中上标 [n] 为参考文献编号，可点击跳转。', size: 18, color: C.muted }),
       ],
     }),
   ];
