@@ -25,20 +25,25 @@ function inline(str) {
     .join('');
 }
 
-// 头图中的示意脑电：中间一段振幅明显增大，对应“任务态”
+// 头图中的示意 EEG：高亮段为任务态（言语想象），波形节律随之改变；仅为示意，不代表真实信号特征
 function eegTrace() {
   const W = 720, H = 92, mid = 52;
-  const amp = (x) => {
+  const task = (x) => {
     const rise = (a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return 5 + 19 * (rise(250, 290) - rise(500, 540));
+    return rise(250, 290) - rise(500, 540);
   };
-  const n = (x) => Math.sin(x * 0.23) * 0.5 + Math.sin(x * 0.61 + 1.3) * 0.32 + Math.sin(x * 1.47 + 2.1) * 0.22 + Math.sin(x * 0.071) * 0.35;
+  const y = (x) => {
+    const t = task(x);
+    const slow = Math.sin(x * 0.23) * (0.8 + 0.2 * Math.sin(x * 0.031));
+    const fast = (Math.sin(x * 1.13) + 0.6 * Math.sin(x * 1.91 + 1)) / 1.6;
+    return mid + (11 - 7 * t) * slow + (2 + 4 * t) * fast + 3 * Math.sin(x * 0.05);
+  };
   let d = '';
-  for (let x = 40; x <= W; x += 2) d += `${x === 40 ? 'M' : 'L'}${x} ${(mid + amp(x) * n(x)).toFixed(1)}`;
-  return `<svg class="trace" viewBox="0 0 ${W} ${H}" role="img" aria-label="示意脑电波形：空闲态振幅低，任务态振幅明显增大，系统只在任务态进行识别。">
+  for (let x = 40; x <= W; x += 2) d += `${x === 40 ? 'M' : 'L'}${x} ${y(x).toFixed(1)}`;
+  return `<svg class="trace" viewBox="0 0 ${W} ${H}" role="img" aria-label="示意 EEG 波形：高亮段为任务态，即使用者正在进行言语想象，系统只在任务态进行识别；其余为空闲态，不输出。">
 <rect x="270" y="14" width="250" height="${H - 14}" rx="4" class="trace-band"/>
 <text x="150" y="8" class="trace-lbl" text-anchor="middle" dominant-baseline="hanging">空闲态 · 不输出</text>
-<text x="395" y="20" class="trace-lbl is-task" text-anchor="middle" dominant-baseline="hanging">任务态 · 进入识别</text>
+<text x="395" y="20" class="trace-lbl is-task" text-anchor="middle" dominant-baseline="hanging">任务态 · 言语想象</text>
 <text x="625" y="8" class="trace-lbl" text-anchor="middle" dominant-baseline="hanging">空闲态 · 不输出</text>
 <text x="4" y="${mid}" class="trace-ch" dominant-baseline="central">Cz</text>
 <path d="${d}" class="trace-line"/>
@@ -276,6 +281,7 @@ function build() {
 <div><dt>版本</dt><dd>${esc(meta.version)}</dd></div>
 <div><dt>日期</dt><dd>${esc(meta.date)}</dd></div>
 <div><dt>范围</dt><dd>${esc(meta.scope)}</dd></div>
+<div><dt>技术路线</dt><dd>${esc(meta.stack)}</dd></div>
 <div><dt>状态</dt><dd>${esc(meta.status)}</dd></div>
 </dl>
 ${eegTrace()}

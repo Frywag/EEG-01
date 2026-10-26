@@ -265,8 +265,8 @@ function renderBlock(b) {
 }
 
 function cover() {
-  const metaRows = [['版本', meta.version], ['日期', meta.date], ['范围', meta.scope], ['状态', meta.status]];
-  const w = colWidths([0.16, 0.84], 6000);
+  const metaRows = [['版本', meta.version], ['日期', meta.date], ['范围', meta.scope], ['技术路线', meta.stack], ['状态', meta.status]];
+  const w = colWidths([0.2, 0.8], 6000);
   return [
     new Paragraph({ spacing: { before: 2800, after: 240 }, children: [new TextRun({ text: `${meta.eyebrow} ${meta.version}`, color: C.accent, size: 22, bold: true, characterSpacing: 40 })] }),
     new Paragraph({ spacing: { after: 300, line: 360 }, children: [new TextRun({ text: meta.title, bold: true, size: 56, color: C.ink })] }),
