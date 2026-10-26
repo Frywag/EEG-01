@@ -14,7 +14,7 @@ function textWidth(str, size) {
 function defs(id) {
   const m = (suffix, cls) =>
     `<marker id="${id}-${suffix}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fg-head ${cls}"/></marker>`;
-  return `<defs>${m('a', '')}${m('i', 'is-improve')}${m('c', 'is-crit')}</defs>`;
+  return `<defs>${m('a', '')}${m('i')}${m('c', 'is-crit')}</defs>`;
 }
 
 // lines: 字符串或 {t, cls}，多行垂直居中
@@ -86,7 +86,7 @@ function fig1() {
     { name: '系统', y: 290 },
   ];
   const steps = ['① 佩戴设备', '② 信号检查', '③ 加载档案', '④ 快速校准', '⑤ 实时沟通', '⑥ 结束使用'];
-  const W = 1000, H = 380, bw = 120, bh = 54;
+  const W = 1000, H = 350, bw = 120, bh = 54;
   let b = '';
   lanes.forEach((l, i) => {
     b += `<rect x="0" y="${l.y - 50}" width="${W}" height="100" class="fg-lane${i % 2 ? ' is-alt' : ''}"/>`;
@@ -95,14 +95,14 @@ function fig1() {
   steps.forEach((s, i) => (b += label(cols[i], 20, s, { cls: 'fg-th' })));
   const [C, U, S] = lanes.map((l) => l.y);
   b += box(cols[0], C, bw, bh, ['为使用者', '佩戴 EEG 设备']);
-  b += box(cols[1], S, bw, bh, ['阻抗与', '信号质量检测'], { kind: 'improve' });
-  b += label(cols[1], S + 40, sub('不合格 → 返回 ①', 'is-improve'));
+  b += box(cols[1], S, bw, bh, ['阻抗与', '信号质量检测'], {});
+  b += label(cols[1], S + 40, sub('不合格 → 返回 ①'));
   b += box(cols[2], C, bw, bh, ['选择使用者档案', '与本期语料包']);
   b += box(cols[2], S, bw, bh, ['加载', '个人模型']);
-  b += box(cols[3], U, bw, bh, ['按提示言语想象', '是/否与语句'], { kind: 'improve' });
-  b += box(cols[3], S, bw, bh, ['微调', '个人模型'], { kind: 'improve' });
+  b += box(cols[3], U, bw, bh, ['按提示言语想象', '是/否与语句'], {});
+  b += box(cols[3], S, bw, bh, ['微调', '个人模型'], {});
   b += box(757, U, 100, bh, ['言语想象', '需求或作答']);
-  b += box(cols[4], S, bw, bh, ['识别与输出', sub('详见图 2')], { kind: 'accent' });
+  b += box(cols[4], S, bw, bh, ['识别与输出', sub('见核心识别流程')], { kind: 'accent' });
   b += box(cols[4], C, bw, bh, ['接收输出', '必要时提问']);
   b += box(cols[5], C, bw, bh, ['摘下设备']);
   b += box(cols[5], S, bw, bh, ['保存日志', '脱敏同步']);
@@ -123,7 +123,6 @@ function fig1() {
   b += edge(id, [[835, C], [865, C]]);
   b += tag(850, C - 16, '结束');
   b += edge(id, [[925, C + 27], [925, S - 27]]);
-  b += legend(115, 362, [{ kind: 'improve', text: '建议新增的环节' }, { kind: 'accent', text: '核心识别（见图 2）' }]);
   return svg(id, W, H, '端到端使用流程：照护者佩戴设备，系统检查信号，加载个人档案与语料包，使用者完成快速校准，随后进入实时沟通，结束后保存日志。', b);
 }
 
@@ -132,18 +131,17 @@ function fig2() {
   const id = 'f2';
   const L = 170, C = 470, R = 780, W = 940, H = 1045;
   let b = '';
-  b += `<g>${legend(24, 24, [{ kind: '', text: '原方案流程' }])}${legend(24, 48, [{ kind: 'improve', text: '建议新增 / 优化' }])}${legend(24, 72, [{ kind: 'crit', text: '紧急处理' }])}</g>`;
   b += pill(C, 40, 280, 40, '佩戴完成 · EEG 数据实时流入');
   b += edge(id, [[C, 60], [C, 92]]);
   b += box(C, 120, 240, 56, ['预处理与分窗', sub('滤波 · 去伪迹 · 滑动窗口')]);
   b += edge(id, [[C, 148], [C, 192]]);
   // 信号质量门控（新增）
-  b += dia(C, 235, 230, 86, '信号质量合格？', { kind: 'improve' });
-  b += edge(id, [[C + 115, 235], [R - 100, 235]], { kind: 'improve' });
-  b += tag(632, 223, '否', { kind: 'improve' });
-  b += box(R, 235, 200, 56, ['暂停识别', sub('提示检查电极佩戴')], { kind: 'improve' });
-  b += edge(id, [[R, 207], [R, 120], [C + 120, 120]], { kind: 'improve' });
-  b += tag(R + 6, 165, '调整后重检', { anchor: 'start', kind: 'improve' });
+  b += dia(C, 235, 230, 86, '信号质量合格？', {});
+  b += edge(id, [[C + 115, 235], [R - 100, 235]], {});
+  b += tag(632, 223, '否', {});
+  b += box(R, 235, 200, 56, ['暂停识别', sub('提示检查电极佩戴')], {});
+  b += edge(id, [[R, 207], [R, 120], [C + 120, 120]], {});
+  b += tag(R + 6, 165, '调整后重检', { anchor: 'start' });
   b += edge(id, [[C, 278], [C, 321]]);
   b += tag(C + 8, 300, '是', { anchor: 'start' });
   // 任务态 / 空闲态
@@ -155,7 +153,7 @@ function fig2() {
   b += tag(L - 6, 230, '下一窗口', { anchor: 'end' });
   b += edge(id, [[C, 409], [C, 456]]);
   b += tag(C + 8, 424, '任务态', { anchor: 'start' });
-  b += tag(C + 8, 442, '＋连续多窗确认，防误触发', { anchor: 'start', kind: 'improve' });
+  b += tag(C + 8, 442, '连续多窗确认，防误触发', { anchor: 'start' });
   // 一级分组
   b += dia(C, 500, 250, 88, ['需求类 / 应答类？', sub('一级分组')]);
   b += edge(id, [[C + 125, 500], [R, 500], [R, 842]]);
@@ -166,8 +164,8 @@ function fig2() {
   b += box(C, 625, 250, 58, ['需求语句 4+1 分类', sub('4 条需求语句 + 无法确定')], { kind: 'accent' });
   b += edge(id, [[C, 654], [C, 707]]);
   b += dia(C, 750, 230, 86, '结果确定？');
-  b += tag(C + 122, 742, '组合判定：', { anchor: 'start', kind: 'improve' });
-  b += tag(C + 122, 760, '置信度 + 语料外检测', { anchor: 'start', kind: 'improve' });
+  b += tag(C + 122, 742, '组合判定：', { anchor: 'start' });
+  b += tag(C + 122, 760, '置信度 + 语料外检测', { anchor: 'start' });
   // 确定 → 输出
   b += edge(id, [[C - 115, 750], [L + 110, 750]]);
   b += tag(318, 738, '确定');
@@ -175,11 +173,11 @@ function fig2() {
   b += edge(id, [[L, 778], [L, 822]], { kind: 'crit' });
   b += tag(L + 8, 800, '若为 P0 紧急语句', { anchor: 'start', kind: 'crit' });
   b += box(L, 850, 220, 56, ['声光报警 + 推送', sub('护士站 / 家属手机')], { kind: 'crit' });
-  b += label(L, 900, sub('每次输出后设不应期，再返回监测', 'is-improve'));
+  b += label(L, 900, sub('每次输出后设不应期，再返回监测'));
   // 无法确定 → 确认模式
   b += edge(id, [[C, 793], [C, 832]]);
   b += tag(C + 8, 812, '无法确定', { anchor: 'start' });
-  b += box(C, 870, 250, 76, ['确认模式', sub('模型切换为是/否 · 提示照护者提问'), sub('＋ Top-2 候选 · 开始作答', 'is-improve')], { kind: 'accent' });
+  b += box(C, 870, 250, 76, ['确认模式', sub('模型切换为是/否 · 提示照护者提问'), sub('Top-2 候选 · 开始作答')], { kind: 'accent' });
   b += edge(id, [[C + 125, 870], [R - 100, 870]]);
   b += tag(637, 858, '新数据');
   b += box(R, 870, 200, 56, '是 / 否 二分类');
@@ -205,12 +203,12 @@ function fig3() {
   b += box(S, 160, 280, 38, '② 判为“无法确定”，切换为是/否模型', { kind: 'note' });
   b += edge(id, [[S, 220], [Cg - 2, 220]]);
   b += tag(600, 206, '③ 提示“请向使用者提问”');
-  b += tag(600, 236, '＋显示 Top-2 候选，如“我饿了？”', { kind: 'improve' });
+  b += tag(600, 236, '显示 Top-2 候选，如“我饿了？”', {});
   b += edge(id, [[Cg, 285], [U + 2, 285]]);
   b += tag(600, 271, '④ “你是不是想……？”');
-  b += edge(id, [[Cg, 340], [S + 2, 340]], { kind: 'improve' });
-  b += tag(600, 326, '⑤ 点击“开始作答”', { kind: 'improve' });
-  b += tag(600, 354, '锁定作答时间窗', { kind: 'improve' });
+  b += edge(id, [[Cg, 340], [S + 2, 340]], {});
+  b += tag(600, 326, '⑤ 点击“开始作答”', {});
+  b += tag(600, 354, '锁定作答时间窗', {});
   b += edge(id, [[U, 400], [S - 2, 400]]);
   b += tag(300, 386, '⑥ 言语想象“是”或“否”（新数据）');
   b += edge(id, [[S, 455], [Cg - 2, 455]]);
@@ -237,7 +235,7 @@ function fig4() {
   b += `<circle cx="130" cy="34" r="7" class="fg-dot"/>`;
   b += edge(id, [[130, 41], [130, 92]]);
   b += tag(138, 66, '开机', { anchor: 'start' });
-  b += box(130, 130, 200, 72, ['信号检查 / 暂停', sub('提示调整电极，不输出')], { kind: 'improve' });
+  b += box(130, 130, 200, 72, ['信号检查 / 暂停', sub('提示调整电极，不输出')], {});
   b += box(490, 130, 220, 72, ['自由识别模式', sub('监测任务态，识别需求或是/否')], { kind: 'accent' });
   b += box(850, 130, 200, 72, ['确认模式', sub('只识别 是 / 否')]);
   b += box(490, 330, 220, 72, ['紧急报警', sub('声光报警 · 推送 · 持续提醒')], { kind: 'crit' });
@@ -247,7 +245,7 @@ function fig4() {
   b += tag(305, 163, '信号异常');
   b += edge(id, [[600, 115], [748, 115]]);
   b += tag(675, 103, '无法确定');
-  b += tag(675, 85, '＋照护者手动提问', { kind: 'improve' });
+  b += tag(675, 85, '照护者手动提问', {});
   b += edge(id, [[750, 147], [602, 147]]);
   b += tag(675, 163, '答“是” / 超时');
   b += tag(675, 181, '照护者结束');
@@ -274,7 +272,7 @@ function fig5() {
   b += box(700, 70, 190, 60, ['数据平台汇聚', sub('脱敏 · 质控 · 入库')]);
   b += box(700, 250, 190, 60, ['模型再训练', sub('个人模型 + 公共模型')]);
   b += box(420, 250, 190, 60, ['评估后灰度部署', sub('版本管理 · 可回退')]);
-  b += box(895, 160, 180, 60, ['下一期语料选择', sub('依据真实语料外需求')], { kind: 'improve' });
+  b += box(895, 160, 180, 60, ['下一期语料选择', sub('依据真实语料外需求')], {});
   b += edge(id, [[235, 70], [323, 70]]);
   b += tag(279, 56, '照护者确认');
   b += edge(id, [[515, 70], [603, 70]]);
@@ -285,8 +283,8 @@ function fig5() {
   b += tag(561, 236, '离线评估通过');
   b += edge(id, [[325, 250], [140, 250], [140, 102]]);
   b += tag(232, 236, '更新模型');
-  b += edge(id, [[795, 70], [895, 70], [895, 128]], { kind: 'improve' });
-  b += tag(845, 56, '语料外需求', { kind: 'improve' });
+  b += edge(id, [[795, 70], [895, 70], [895, 128]], {});
+  b += tag(845, 56, '语料外需求', {});
   b += `<text x="420" y="160" class="fg-big" text-anchor="middle" dominant-baseline="central">数据闭环</text>`;
   return svg(id, W, H, '数据闭环：日常使用中确认的结果自动成为带标签样本，汇聚到数据平台后用于模型再训练，评估通过后灰度部署回设备；确认过程中问到的语料外需求用于下一期语料选择。', b);
 }
@@ -302,7 +300,7 @@ function fig6() {
   b += label(420, 64, '实时识别引擎', { cls: 'fg-th' });
   b += label(420, 84, sub('床旁主机 / 边缘设备'));
   b += box(420, 125, 260, 44, '预处理与分窗');
-  b += box(420, 187, 260, 44, '信号质量门控', { kind: 'improve' });
+  b += box(420, 187, 260, 44, '信号质量门控', {});
   b += box(420, 255, 260, 56, ['识别模型', sub('任务/空闲 · 分组 · 4+1 · 是/否')], { kind: 'accent' });
   b += box(420, 329, 260, 56, ['交互决策', sub('状态机 · 置信度策略 · 报警')]);
   b += edge(id, [[420, 147], [420, 165]]);
@@ -311,7 +309,7 @@ function fig6() {
   b += edge(id, [[190, 125], [290, 125]]);
   b += tag(220, 111, '原始 EEG');
   b += label(830, 100, '应用端', { cls: 'fg-th' });
-  b += box(830, 150, 230, 52, ['使用者侧屏幕', sub('大字显示 · 语音播报')]);
+  b += box(830, 150, 230, 52, ['床旁显示屏', sub('大字显示 · 语音播报')]);
   b += box(830, 240, 230, 52, ['护士站 / 家属手机', sub('消息与紧急报警推送')]);
   b += box(830, 329, 230, 52, ['照护端 App', sub('候选提示 · 开始作答')]);
   b += edge(id, [[550, 329], [715, 329]]);

@@ -1,8 +1,8 @@
 'use strict';
-// 行内标记解析：**加粗**、{+标签}、[P0]/[必做] 等等级标签、[@key1,key2] 文献引用
-// 返回 [{ text, bold, improve, chip, cite }]
+// 行内标记解析：**加粗**、{+标签}、[P0]/[必须] 等标签、[@key1,key2] 文献引用、[#id] 图号引用
+// 返回 [{ text, bold, improve, chip, cite, figref }]
 
-const TOKEN = /\{\+(.+?)\}|\[(P[012]|必做|建议|可选|待决策)\]|\[@([\w,]+)\]/g;
+const TOKEN = /\{\+(.+?)\}|\[(P[012]|必须|应该|可以|必做|建议|可选|待决策)\]|\[@([\w,]+)\]|\[#(\w+)\]/g;
 
 function parseInline(str) {
   const out = [];
@@ -17,7 +17,8 @@ function parseInline(str) {
         if (m.index > last) out.push({ text: body.slice(last, m.index), bold });
         if (m[1]) out.push({ text: m[1], improve: true });
         else if (m[2]) out.push({ text: m[2], chip: m[2] });
-        else out.push({ cite: m[3].split(',') });
+        else if (m[3]) out.push({ cite: m[3].split(',') });
+        else out.push({ figref: m[4] });
         last = m.index + m[0].length;
       }
       if (last < body.length) out.push({ text: body.slice(last), bold });
@@ -45,6 +46,7 @@ function numberCitations(blocks, refs) {
     if (b.items) b.items.forEach(walk);
     if (b.rows) b.rows.forEach((r) => Array.isArray(r) && r.forEach(walk));
     if (b.body) b.body.forEach((x) => (typeof x === 'string' ? visit(x) : walk(x.ol || x.ul)));
+    if (b.notes) b.notes.forEach(walk);
   };
   blocks.forEach(walk);
   const unused = Object.keys(refs).filter((k) => !order.includes(k));
@@ -65,4 +67,15 @@ function citeRanges(nums) {
   return out;
 }
 
-module.exports = { parseInline, numberCitations, citeRanges };
+// 图号：流程图与界面稿统一按出现顺序编号
+function numberFigures(blocks) {
+  const num = {};
+  let n = 0;
+  for (const b of blocks) {
+    if (b.t === 'fig') num[b.fig] = ++n;
+    else if (b.t === 'screen') num[b.screen] = ++n;
+  }
+  return num;
+}
+
+module.exports = { parseInline, numberCitations, citeRanges, numberFigures };

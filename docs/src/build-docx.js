@@ -9,9 +9,11 @@ const {
   BorderStyle, ImageRun, Header, Footer, PageNumber, LevelFormat, Bookmark, InternalHyperlink, HeadingLevel, VerticalAlign, LineRuleType, BookmarkStart, BookmarkEnd, ExternalHyperlink,
 } = require('docx');
 const { meta, blocks, PHASES, PLABEL, REFS } = require('./content');
-const { parseInline, numberCitations, citeRanges } = require('./inline');
+const { parseInline, numberCitations, citeRanges, numberFigures } = require('./inline');
+const { SCREENS, markerCount } = require('./screens');
 
 const CITES = numberCitations(blocks, REFS);
+const FIGS = numberFigures(blocks);
 const { light } = require('./theme');
 
 const OUT = path.join(__dirname, '..', '脑机接口五期产品方案.docx');
@@ -31,6 +33,9 @@ const CONTENT_W = PAGE_W - MARGIN * 2;
 const FIG_MAX_PX = 640;
 
 const CHIP = {
+  必须: { color: 'FFFFFF', fill: '1D58A6' },
+  应该: { color: '1D58A6', fill: 'E1EAF7' },
+  可以: { color: '566475', fill: 'ECF0F4' },
   P0: { color: C.crit, fill: C.critSoft },
   P1: { color: C.warn, fill: C.warnSoft },
   P2: { color: C.muted, fill: C.surface2 },
@@ -70,6 +75,10 @@ function citeRuns(keys) {
 function runs(str, base = {}) {
   return parseInline(str).flatMap((tk) => {
     if (tk.cite) return citeRuns(tk.cite);
+    if (tk.figref) {
+      if (!FIGS[tk.figref]) throw new Error('未定义的图：' + tk.figref);
+      return [new InternalHyperlink({ anchor: bm(`fig-${tk.figref}`), children: [new TextRun({ text: `图 ${FIGS[tk.figref]}`, color: C.accent, ...base })] })];
+    }
     if (tk.improve)
       return new TextRun({ text: ` ${tk.text} `, bold: true, color: C.improve, size: 17, shading: { type: ShadingType.CLEAR, fill: C.improveSoft, color: 'auto' } });
     if (tk.chip) {
@@ -135,7 +144,14 @@ function table(b) {
   return [new Table({ width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: widths, rows: [header, ...rows] }), spacer()];
 }
 
-const spacer = (after = 120) => new Paragraph({ children: [], spacing: { after, line: 240 } });
+// 表格后的空段；若紧跟章标题（章标题另起一页），生成时会删掉，避免出现空白页
+const SPACERS = new Set();
+const H1S = new Set();
+const spacer = (after = 120) => {
+  const p = new Paragraph({ children: [], spacing: { after, line: 240 } });
+  SPACERS.add(p);
+  return p;
+};
 
 function callout(b) {
   const kind = b.kind === 'improve' ? { fill: C.improveSoft, color: C.improve } : { fill: C.surface2, color: C.ink };
@@ -234,21 +250,78 @@ function figure(b) {
           type: 'png',
           data: fs.readFileSync(path.join(BUILD, `${b.fig}.png`)),
           transformation: { width: w, height: h },
-          altText: { title: `图 ${b.no}`, description: b.caption, name: b.fig },
+          altText: { title: `图 ${FIGS[b.fig]}`, description: b.caption, name: b.fig },
         }),
       ],
     }),
-    new Paragraph({
-      style: 'Caption',
-      children: [new TextRun({ text: `图 ${b.no}　`, bold: true, color: C.ink }), new TextRun({ text: b.caption })],
+    caption(b.fig, b.caption),
+  ];
+}
+
+function caption(id, text) {
+  return new Paragraph({
+    style: 'Caption',
+    children: [bookmark(`fig-${id}`, [new TextRun({ text: `图 ${FIGS[id]}　`, bold: true, color: C.ink })]), new TextRun({ text })],
+  });
+}
+
+// 界面设计稿：横屏稿（床旁屏、护士站）图在上、说明在下；竖屏稿（照护端）图在左、说明在右
+let noteInstance = 0;
+function screen(b) {
+  if (markerCount(b.screen) !== b.notes.length) throw new Error(`界面 ${b.screen} 的标注数与说明条数不一致`);
+  const s = sizes['scr-' + b.screen];
+  const phone = SCREENS[b.screen].device === 'phone';
+  // 尺寸让每页能放下两张界面稿
+  const w = phone ? 205 : 520;
+  const h = Math.round((w * s.h) / s.w);
+  const img = new ImageRun({
+    type: 'png',
+    data: fs.readFileSync(path.join(BUILD, `scr-${b.screen}.png`)),
+    transformation: { width: w, height: h },
+    altText: { title: `图 ${FIGS[b.screen]}`, description: b.caption, name: b.screen },
+  });
+  const inst = ++noteInstance;
+  const notes = b.notes.map(
+    // keepNext 让说明与图注留在同一页
+    (n) => new Paragraph({ children: runs(n, { size: 19 }), numbering: { reference: 'note', level: 0, instance: inst }, keepNext: true, spacing: { after: 80, line: 300 } })
+  );
+  if (!phone) {
+    // 说明分两栏排列，按行从左到右编号
+    const half = CONTENT_W / 2;
+    const cellOf = (p) => new TableCell({ width: { size: half, type: WidthType.DXA }, borders: { top: NONE, bottom: NONE, left: NONE, right: NONE }, margins: { left: 60, right: 120 }, children: p ? [p] : [new Paragraph({ children: [], keepNext: true })] });
+    const rows = [];
+    for (let i = 0; i < notes.length; i += 2) rows.push(new TableRow({ cantSplit: true, children: [cellOf(notes[i]), cellOf(notes[i + 1])] }));
+    return [
+      new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 120, after: 80, line: 240, lineRule: LineRuleType.AUTO }, children: [img] }),
+      new Table({ width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: [half, half], rows }),
+      caption(b.screen, b.caption),
+    ];
+  }
+  const lw = 4200;
+  return [
+    new Table({
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      columnWidths: [lw, CONTENT_W - lw],
+      rows: [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            new TableCell({ width: { size: lw, type: WidthType.DXA }, borders: { top: NONE, bottom: NONE, left: NONE, right: NONE }, children: [new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { line: 240, lineRule: LineRuleType.AUTO }, children: [img] })] }),
+            new TableCell({ width: { size: CONTENT_W - lw, type: WidthType.DXA }, borders: { top: NONE, bottom: NONE, left: NONE, right: NONE }, margins: { top: 200, left: 120 }, children: notes }),
+          ],
+        }),
+      ],
     }),
+    caption(b.screen, b.caption),
   ];
 }
 
 function heading(b) {
   if (b.t === 'h1') {
     const text = b.no && !b.text.startsWith('附录') ? `${b.no}　${b.text}` : b.text;
-    return new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, children: [bookmark(b.id, [new TextRun(text)])] });
+    const h = new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, children: [bookmark(b.id, [new TextRun(text)])] });
+    H1S.add(h);
+    return h;
   }
   if (b.t === 'h2')
     return new Paragraph({ heading: HeadingLevel.HEADING_2, children: [bookmark(b.id, [new TextRun(`${b.no}　${b.text}`)])] });
@@ -275,6 +348,8 @@ function renderBlock(b) {
       return table(b);
     case 'fig':
       return figure(b);
+    case 'screen':
+      return screen(b);
     case 'phases':
       return phases();
     case 'refs':
@@ -318,11 +393,7 @@ function cover() {
       spacing: { before: 3600 },
       children: [
         new TextRun({ text: '阅读说明：', bold: true, size: 18, color: C.muted }),
-        new TextRun({ text: '文中带', size: 18, color: C.muted }),
-        ...runs('{+新增}'),
-        new TextRun({ text: '或', size: 18, color: C.muted }),
-        ...runs('{+优化}'),
-        new TextRun({ text: '标记的内容，是本版在原方案思路上提出的建议，待评审确认。图中虚线绿框同理。文中上标 [n] 为参考文献编号，可点击跳转。', size: 18, color: C.muted }),
+        new TextRun({ text: '文中上标 [n] 为参考文献编号，图号和文献编号均可点击跳转；界面设计稿中的橙色圆形编号为标注，对应图下说明。', size: 18, color: C.muted }),
       ],
     }),
   ];
@@ -348,7 +419,7 @@ function tocPage() {
 }
 
 function build() {
-  const body = blocks.flatMap(renderBlock);
+  const body = blocks.flatMap(renderBlock).filter((el, i, arr) => !(SPACERS.has(el) && H1S.has(arr[i + 1])));
   const doc = new Document({
     creator: '产品团队',
     title: meta.title,
@@ -381,6 +452,7 @@ function build() {
     numbering: {
       config: [
         { reference: 'bullet', levels: [{ level: 0, format: LevelFormat.BULLET, text: '•', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 440, hanging: 280 } }, run: { color: C.muted } } }] },
+        { reference: 'note', levels: [{ level: 0, format: LevelFormat.DECIMAL_ENCLOSED_CIRCLE, text: '%1', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 400, hanging: 400 } }, run: { color: 'FF5A1F', bold: true } } }] },
         { reference: 'num', levels: [{ level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 440, hanging: 340 } }, run: { color: C.accent, bold: true } } }] },
       ],
     },

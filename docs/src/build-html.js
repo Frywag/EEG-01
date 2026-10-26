@@ -6,14 +6,16 @@ const fs = require('fs');
 const path = require('path');
 const { figures, FIG_CSS } = require('./figures');
 const { meta, blocks, PHASES, PLABEL, REFS } = require('./content');
-const { parseInline, numberCitations, citeRanges } = require('./inline');
+const { parseInline, numberCitations, citeRanges, numberFigures } = require('./inline');
+const { SCREENS, SCREEN_CSS, screenHtml, markerCount } = require('./screens');
 const { light, dark, fonts, GOOGLE_FONTS, vars } = require('./theme');
 
 const OUT = path.join(__dirname, '..', '脑机接口五期产品方案.html');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const CHIP_CLS = { P0: 'p0', P1: 'p1', P2: 'p2', 必做: 'must', 建议: 'should', 可选: 'could', 待决策: 'tbd' };
+const CHIP_CLS = { P0: 'p0', P1: 'p1', P2: 'p2', 必须: 'must', 应该: 'should', 可以: 'could', 必做: 'must', 建议: 'should', 可选: 'could', 待决策: 'tbd' };
+const FIGS = numberFigures(blocks);
 
 const CITES = numberCitations(blocks, REFS);
 const refLink = (n) => `<a href="#ref-${n}">${n}</a>`;
@@ -31,6 +33,10 @@ function inline(str) {
       if (tk.improve) return `<span class="tag">${esc(tk.text)}</span>`;
       if (tk.chip) return `<span class="chip ${CHIP_CLS[tk.chip]}">${esc(tk.text)}</span>`;
       if (tk.cite) return cite(tk.cite);
+      if (tk.figref) {
+        if (!FIGS[tk.figref]) throw new Error('未定义的图：' + tk.figref);
+        return `<a class="figref" href="#fig-${tk.figref}">图 ${FIGS[tk.figref]}</a>`;
+      }
       return tk.bold ? `<strong>${esc(tk.text)}</strong>` : esc(tk.text);
     })
     .join('');
@@ -92,7 +98,14 @@ function renderBlock(b) {
       return `<div class="tbl"><table><colgroup>${cols}</colgroup><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
     }
     case 'fig':
-      return `<figure class="fig" id="fig-${b.no}"><div class="fig-scroll"><div class="fig-inner" style="min-width:${b.minw}px">${figures[b.fig]()}</div></div><figcaption><span class="fig-no">图 ${b.no}</span>${esc(b.caption)}</figcaption></figure>`;
+      return `<figure class="fig" id="fig-${b.fig}"><div class="fig-scroll"><div class="fig-inner" style="min-width:${b.minw}px">${figures[b.fig]()}</div></div><figcaption><span class="fig-no">图 ${FIGS[b.fig]}</span>${esc(b.caption)}</figcaption></figure>`;
+    case 'screen': {
+      // 界面设计稿：设备稿 + 编号说明（编号与稿中橙色标注一一对应）
+      if (markerCount(b.screen) !== b.notes.length) throw new Error(`界面 ${b.screen} 的标注数与说明条数不一致`);
+      const dev = SCREENS[b.screen].device;
+      const notes = b.notes.map((n) => `<li>${inline(n)}</li>`).join('');
+      return `<figure class="fig scr-fig is-${dev}" id="fig-${b.screen}"><div class="scr-wrap"><div class="scr-stage">${screenHtml(b.screen)}</div><ol class="scr-notes">${notes}</ol></div><figcaption><span class="fig-no">图 ${FIGS[b.screen]}</span>${esc(b.caption)}</figcaption></figure>`;
+    }
     case 'phases':
       return `<div class="phases">${PHASES.map(
         (p) => `<article class="phase"><h5>${esc(p.n)}</h5><ul>${p.items
@@ -252,6 +265,16 @@ tr.grp th{padding-top:14px;font:500 12.5px var(--font-mono);letter-spacing:.06em
 .refs li:target{background:var(--accent-soft);border-radius:6px}
 .ref-no{font:500 13px/1.65 var(--font-mono);color:var(--muted)}
 .refs a{overflow-wrap:anywhere}
+.figref{white-space:nowrap}
+.scr-fig{background:var(--surface-2)}
+.scr-wrap{display:grid;gap:22px;padding:24px}
+.scr-stage{min-width:0}
+.is-phone .scr-wrap{grid-template-columns:300px minmax(0,1fr);align-items:start;gap:32px}
+.scr-notes{list-style:none;counter-reset:note;margin:0;padding:0;display:grid;gap:10px;font-size:14.5px;line-height:1.65}
+.is-bed .scr-notes,.is-desk .scr-notes{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+.scr-notes li{counter-increment:note;display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px}
+.scr-notes li::before{content:counter(note);width:22px;height:22px;margin-top:2px;border-radius:50%;background:#FF5A1F;color:#fff;font:700 12px/22px var(--font-body);text-align:center}
+@media (max-width:720px){.is-phone .scr-wrap{grid-template-columns:minmax(0,1fr)}.is-phone .dev{max-width:280px}.is-bed .scr-notes,.is-desk .scr-notes{grid-template-columns:minmax(0,1fr)}.scr-wrap{padding:14px}}
 .doc-foot{margin-top:72px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 
 @media (max-width:1080px){
@@ -280,6 +303,7 @@ tr.grp th{padding-top:14px;font:500 12.5px var(--font-mono);letter-spacing:.06em
   .sec{break-before:page}
 }
 ${FIG_CSS}
+${SCREEN_CSS}
 `;
 
 function build() {
@@ -315,7 +339,7 @@ ${eegTrace()}
 ${toc()}
 <main>
 ${body}
-<p class="doc-foot">${esc(meta.title)} · ${esc(meta.version)} · ${esc(meta.date)}。标注“新增 / 优化”的内容为本版在原方案思路上提出的建议，待评审确认；上标 [n] 为参考文献编号。</p>
+<p class="doc-foot">${esc(meta.title)} · ${esc(meta.version)} · ${esc(meta.date)}。上标 [n] 为参考文献编号；界面设计稿中的橙色圆形编号为标注，对应图中说明。</p>
 </main>
 </div>
 </body>
