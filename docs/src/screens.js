@@ -504,10 +504,12 @@ mark.mk{margin:0;padding:0;border:0}
 .desk .c{font-size:${u(0.75)}}
 `;
 
-function screenHtml(id) {
+// markers: false 时去掉橙色标注编号（用于不带说明的状态示意）
+function screenHtml(id, { markers = true } = {}) {
   const s = SCREENS[id];
   if (!s) throw new Error('未定义的界面：' + id);
-  return `<div class="dev dev-${s.device}">${s.html()}</div>`;
+  const html = markers ? s.html() : s.html().replace(/<mark class="mk[^"]*">\d+<\/mark>/g, '');
+  return `<div class="dev dev-${s.device}">${html}</div>`;
 }
 const markerCount = (id) => (SCREENS[id].html().match(/class="mk/g) || []).length;
 

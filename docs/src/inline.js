@@ -74,6 +74,7 @@ function numberFigures(blocks) {
   for (const b of blocks) {
     if (b.t === 'fig') num[b.fig] = ++n;
     else if (b.t === 'screen') num[b.screen] = ++n;
+    else if (b.t === 'screens') num[b.id] = ++n;
   }
   return num;
 }

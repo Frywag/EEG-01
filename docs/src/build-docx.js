@@ -126,7 +126,7 @@ function cell(children, width, opts = {}) {
   });
 }
 
-const cellPara = (str, base = {}) => new Paragraph({ children: runs(str, { size: 19, ...base }), spacing: { after: 0, line: 300 } });
+const cellPara = (str, base = {}, opts = {}) => new Paragraph({ children: runs(str, { size: 19, ...base }), spacing: { after: 0, line: 300 }, ...opts });
 
 function table(b) {
   const widths = colWidths(b.widths);
@@ -212,19 +212,20 @@ function phases() {
   const head = new TableRow({
     tableHeader: true,
     children: ['期次', '需求语句 1', '需求语句 2', '需求语句 3', '需求语句 4', '应答'].map((h, i) =>
-      cell([cellPara(h, { bold: true, color: C.muted, size: 18 })], w[i], { shading: { type: ShadingType.CLEAR, fill: C.surface2, color: 'auto' } })
+      cell([cellPara(h, { bold: true, color: C.muted, size: 18 }, { keepNext: true })], w[i], { shading: { type: ShadingType.CLEAR, fill: C.surface2, color: 'auto' } })
     ),
   });
+  // 段落 keepNext 让整张表留在同一页
   const rows = PHASES.map(
     (p) =>
       new TableRow({
         cantSplit: true,
         children: [
-          cell([cellPara(p.n, { bold: true })], w[0]),
+          cell([cellPara(p.n, { bold: true }, { keepNext: true })], w[0]),
           ...p.items.map(([t, lv], i) =>
-            cell([new Paragraph({ children: [new TextRun({ text: t, size: 20 }), new TextRun({ text: '  ' }), ...runs(`[${lv}]`)], spacing: { after: 0, line: 300 } })], w[i + 1])
+            cell([new Paragraph({ children: [new TextRun({ text: t, size: 20 }), new TextRun({ text: '  ' }), ...runs(`[${lv}]`)], spacing: { after: 0, line: 300 }, keepNext: true })], w[i + 1])
           ),
-          cell([cellPara('是 / 否', { color: C.muted })], w[5]),
+          cell([cellPara('是 / 否', { color: C.muted }, { keepNext: true })], w[5]),
         ],
       })
   );
@@ -319,7 +320,8 @@ function screen(b) {
 function heading(b) {
   if (b.t === 'h1') {
     const text = b.no && !b.text.startsWith('附录') ? `${b.no}　${b.text}` : b.text;
-    const h = new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, children: [bookmark(b.id, [new TextRun(text)])] });
+    // 只有参考文献另起一页
+    const h = new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: b.id === 'references', children: [bookmark(b.id, [new TextRun(text)])] });
     H1S.add(h);
     return h;
   }
@@ -350,6 +352,8 @@ function renderBlock(b) {
       return figure(b);
     case 'screen':
       return screen(b);
+    case 'screens':
+      return screensGrid(b);
     case 'phases':
       return phases();
     case 'refs':
@@ -369,53 +373,45 @@ function renderBlock(b) {
   }
 }
 
-function cover() {
-  const metaRows = [['版本', meta.version], ['日期', meta.date], ['范围', meta.scope], ['技术路线', meta.stack], ['状态', meta.status]];
-  const w = colWidths([0.2, 0.8], 6000);
+// 首页标题块（内部讨论稿，不设封面和目录页）
+function titleBlock() {
   return [
-    new Paragraph({ spacing: { before: 2800, after: 240 }, children: [new TextRun({ text: `${meta.eyebrow} ${meta.version}`, color: C.accent, size: 22, bold: true, characterSpacing: 40 })] }),
-    new Paragraph({ spacing: { after: 300, line: 360 }, children: [new TextRun({ text: meta.title, bold: true, size: 56, color: C.ink })] }),
-    new Paragraph({ spacing: { after: 720 }, children: [new TextRun({ text: meta.subtitle, size: 26, color: C.muted })] }),
-    new Table({
-      width: { size: 6000, type: WidthType.DXA },
-      columnWidths: w,
-      rows: metaRows.map(
-        ([k, v]) =>
-          new TableRow({
-            children: [
-              new TableCell({ width: { size: w[0], type: WidthType.DXA }, margins: CELL_MARGIN, borders: { top: NONE, left: NONE, right: NONE, bottom: BORDER }, children: [cellPara(k, { color: C.muted })] }),
-              new TableCell({ width: { size: w[1], type: WidthType.DXA }, margins: CELL_MARGIN, borders: { top: NONE, left: NONE, right: NONE, bottom: BORDER }, children: [cellPara(v)] }),
-            ],
-          })
-      ),
-    }),
+    new Paragraph({ spacing: { before: 0, after: 120 }, children: [new TextRun({ text: `${meta.eyebrow}　${meta.version}`, color: C.accent, size: 20, bold: true, characterSpacing: 30 })] }),
+    new Paragraph({ spacing: { after: 160, line: 360 }, children: [new TextRun({ text: meta.title, bold: true, size: 44, color: C.ink })] }),
+    new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: meta.subtitle, size: 24, color: C.muted })] }),
     new Paragraph({
-      spacing: { before: 3600 },
-      children: [
-        new TextRun({ text: '阅读说明：', bold: true, size: 18, color: C.muted }),
-        new TextRun({ text: '文中上标 [n] 为参考文献编号，图号和文献编号均可点击跳转；界面设计稿中的橙色圆形编号为标注，对应图下说明。', size: 18, color: C.muted }),
-      ],
+      spacing: { after: 360 },
+      border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: C.line, space: 10 } },
+      children: [new TextRun({ text: `${meta.date}　·　技术路线：${meta.stack}　·　上标 [n] 为参考文献编号`, size: 18, color: C.muted })],
     }),
   ];
 }
 
-function tocPage() {
-  const out = [new Paragraph({ pageBreakBefore: true, spacing: { after: 320 }, children: [new TextRun({ text: '目录', bold: true, size: 36 })] })];
-  for (const b of blocks) {
-    if (b.t === 'h1') {
-      const text = b.no && !b.text.startsWith('附录') ? `${b.no}　${b.text}` : b.text;
-      out.push(new Paragraph({ spacing: { before: 150, after: 30, line: 280 }, children: [new InternalHyperlink({ anchor: bm(b.id), children: [new TextRun({ text, bold: true, size: 22, color: C.ink })] })] }));
-    } else if (b.t === 'h2') {
-      out.push(
+// 床旁屏状态示意：2 × 2 排列，每格为无标注的设计稿和一行说明
+function screensGrid(b) {
+  const half = CONTENT_W / 2;
+  const cell = ([id, name, desc]) => {
+    const s = sizes[`scr-${id}-clean`];
+    const w = 300;
+    const h = Math.round((w * s.h) / s.w);
+    return new TableCell({
+      width: { size: half, type: WidthType.DXA },
+      borders: { top: NONE, bottom: NONE, left: NONE, right: NONE },
+      margins: { top: 60, bottom: 160, left: 60, right: 60 },
+      children: [
         new Paragraph({
-          indent: { left: 420 },
-          spacing: { after: 0, line: 270 },
-          children: [new InternalHyperlink({ anchor: bm(b.id), children: [new TextRun({ text: `${b.no}　${b.text}`, size: 20, color: C.muted })] })],
-        })
-      );
-    }
-  }
-  return out;
+          alignment: AlignmentType.CENTER,
+          keepNext: true,
+          spacing: { after: 60, line: 240, lineRule: LineRuleType.AUTO },
+          children: [new ImageRun({ type: 'png', data: fs.readFileSync(path.join(BUILD, `scr-${id}-clean.png`)), transformation: { width: w, height: h }, altText: { title: name, description: desc, name: id } })],
+        }),
+        new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { after: 0 }, children: [new TextRun({ text: name, bold: true, size: 19 }), new TextRun({ text: `　${desc}`, size: 18, color: C.muted })] }),
+      ],
+    });
+  };
+  const rows = [];
+  for (let i = 0; i < b.items.length; i += 2) rows.push(new TableRow({ cantSplit: true, children: [cell(b.items[i]), cell(b.items[i + 1])] }));
+  return [new Table({ width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: [half, half], rows }), caption(b.id, b.caption)];
 }
 
 function build() {
@@ -430,7 +426,7 @@ function build() {
         {
           id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', quickFormat: true,
           run: { font: FONT, size: 34, bold: true, color: C.ink },
-          paragraph: { spacing: { before: 120, after: 280, line: 360 }, outlineLevel: 0, keepNext: true, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: C.ink, space: 8 } } },
+          paragraph: { spacing: { before: 520, after: 240, line: 360 }, outlineLevel: 0, keepNext: true, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: C.ink, space: 8 } } },
         },
         {
           id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', quickFormat: true,
@@ -458,16 +454,14 @@ function build() {
     },
     sections: [
       {
-        properties: { titlePage: true, page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN, header: 560, footer: 560 } } },
+        properties: { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN, header: 560, footer: 560 } } },
         headers: {
-          first: new Header({ children: [new Paragraph({ children: [] })] }),
           default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `${meta.title} · ${meta.version}`, size: 16, color: C.muted })] })] }),
         },
         footers: {
-          first: new Footer({ children: [new Paragraph({ children: [] })] }),
           default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: ['第 ', PageNumber.CURRENT, ' 页'], size: 16, color: C.muted })] })] }),
         },
-        children: [...cover(), ...tocPage(), ...body],
+        children: [...titleBlock(), ...body],
       },
     ],
   });

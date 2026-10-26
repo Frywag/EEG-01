@@ -42,31 +42,6 @@ function inline(str) {
     .join('');
 }
 
-// 头图中的示意 EEG：高亮段为任务态（言语想象），波形节律随之改变；仅为示意，不代表真实信号特征
-function eegTrace() {
-  const W = 720, H = 92, mid = 52;
-  const task = (x) => {
-    const rise = (a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return rise(250, 290) - rise(500, 540);
-  };
-  const y = (x) => {
-    const t = task(x);
-    const slow = Math.sin(x * 0.23) * (0.8 + 0.2 * Math.sin(x * 0.031));
-    const fast = (Math.sin(x * 1.13) + 0.6 * Math.sin(x * 1.91 + 1)) / 1.6;
-    return mid + (11 - 7 * t) * slow + (2 + 4 * t) * fast + 3 * Math.sin(x * 0.05);
-  };
-  let d = '';
-  for (let x = 40; x <= W; x += 2) d += `${x === 40 ? 'M' : 'L'}${x} ${y(x).toFixed(1)}`;
-  return `<svg class="trace" viewBox="0 0 ${W} ${H}" role="img" aria-label="示意 EEG 波形：高亮段为任务态，即使用者正在进行言语想象，系统只在任务态进行识别；其余为空闲态，不输出。">
-<rect x="270" y="14" width="250" height="${H - 14}" rx="4" class="trace-band"/>
-<text x="150" y="8" class="trace-lbl" text-anchor="middle" dominant-baseline="hanging">空闲态 · 不输出</text>
-<text x="395" y="20" class="trace-lbl is-task" text-anchor="middle" dominant-baseline="hanging">任务态 · 言语想象</text>
-<text x="625" y="8" class="trace-lbl" text-anchor="middle" dominant-baseline="hanging">空闲态 · 不输出</text>
-<text x="4" y="${mid}" class="trace-ch" dominant-baseline="central">Cz</text>
-<path d="${d}" class="trace-line"/>
-</svg>`;
-}
-
 function renderBlock(b) {
   switch (b.t) {
     case 'h1':
@@ -106,6 +81,10 @@ function renderBlock(b) {
       const notes = b.notes.map((n) => `<li>${inline(n)}</li>`).join('');
       return `<figure class="fig scr-fig is-${dev}" id="fig-${b.screen}"><div class="scr-wrap"><div class="scr-stage">${screenHtml(b.screen)}</div><ol class="scr-notes">${notes}</ol></div><figcaption><span class="fig-no">图 ${FIGS[b.screen]}</span>${esc(b.caption)}</figcaption></figure>`;
     }
+    case 'screens':
+      return `<figure class="fig scr-fig" id="fig-${b.id}"><div class="scr-grid">${b.items
+        .map(([id, name, desc]) => `<div class="scr-item">${screenHtml(id, { markers: false })}<p><b>${esc(name)}</b>${esc(desc)}</p></div>`)
+        .join('')}</div><figcaption><span class="fig-no">图 ${FIGS[b.id]}</span>${esc(b.caption)}</figcaption></figure>`;
     case 'phases':
       return `<div class="phases">${PHASES.map(
         (p) => `<article class="phase"><h5>${esc(p.n)}</h5><ul>${p.items
@@ -174,12 +153,6 @@ strong{font-weight:700;color:var(--ink)}
 .hero-meta div{display:flex;gap:10px;align-items:baseline}
 .hero-meta dt{font:500 12px/1.4 var(--font-mono);letter-spacing:.08em;color:var(--muted)}
 .hero-meta dd{margin:0;font-size:14.5px}
-.trace{display:block;width:100%;max-width:720px;height:auto;margin-top:8px}
-.trace-band{fill:var(--accent-soft)}
-.trace-line{fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linejoin:round}
-.trace-lbl{font:500 11.5px var(--font-body);fill:var(--muted)}
-.trace-lbl.is-task{fill:var(--accent)}
-.trace-ch{font:500 12px var(--font-mono);fill:var(--muted)}
 
 /* 目录 */
 .toc{position:sticky;top:env(safe-area-inset-top,0px);align-self:start;max-height:100vh;overflow:auto;padding-block:32px;font-size:14px;line-height:1.5}
@@ -266,6 +239,11 @@ tr.grp th{padding-top:14px;font:500 12.5px var(--font-mono);letter-spacing:.06em
 .ref-no{font:500 13px/1.65 var(--font-mono);color:var(--muted)}
 .refs a{overflow-wrap:anywhere}
 .figref{white-space:nowrap}
+.scr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 22px;padding:24px}
+.scr-item{min-width:0}
+.scr-item p{margin:12px 0 0;text-align:center;font-size:14px;color:var(--muted)}
+.scr-item b{margin-right:8px;color:var(--ink)}
+@media (max-width:720px){.scr-grid{grid-template-columns:minmax(0,1fr);padding:14px}}
 .scr-fig{background:var(--surface-2)}
 .scr-wrap{display:grid;gap:22px;padding:24px}
 .scr-stage{min-width:0}
@@ -330,16 +308,13 @@ function build() {
 <dl class="hero-meta">
 <div><dt>版本</dt><dd>${esc(meta.version)}</dd></div>
 <div><dt>日期</dt><dd>${esc(meta.date)}</dd></div>
-<div><dt>范围</dt><dd>${esc(meta.scope)}</dd></div>
 <div><dt>技术路线</dt><dd>${esc(meta.stack)}</dd></div>
-<div><dt>状态</dt><dd>${esc(meta.status)}</dd></div>
 </dl>
-${eegTrace()}
 </header>
 ${toc()}
 <main>
 ${body}
-<p class="doc-foot">${esc(meta.title)} · ${esc(meta.version)} · ${esc(meta.date)}。上标 [n] 为参考文献编号；界面设计稿中的橙色圆形编号为标注，对应图中说明。</p>
+<p class="doc-foot">${esc(meta.title)} · ${esc(meta.version)} · ${esc(meta.date)}。上标 [n] 为参考文献编号。</p>
 </main>
 </div>
 </body>

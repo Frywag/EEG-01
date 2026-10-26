@@ -39,20 +39,22 @@ html,body{margin:0;background:var(--fig-bg)}#f{width:${w}px;padding:${PAD}px;bac
   }
   // 界面设计稿：按设计稿原尺寸渲染（含设备边框）
   const BORDER = { bed: 12, phone: 9, desk: 10 };
-  for (const id of Object.keys(SCREENS)) {
+  const jobs = Object.keys(SCREENS).flatMap((id) => [[id, true], [id, false]]);
+  for (const [id, markers] of jobs) {
     const d = DEVICE[SCREENS[id].device];
     const w = d.w + BORDER[SCREENS[id].device] * 2;
     const html = `<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="${GOOGLE_FONTS}">
 <style>html,body{margin:0;background:#fff}#f{padding:${PAD}px;width:${w}px;box-sizing:content-box}${SCREEN_CSS}.dev{max-width:none!important;width:${w}px;box-sizing:border-box;box-shadow:none}</style></head>
-<body><div id="f">${screenHtml(id)}</div></body></html>`;
+<body><div id="f">${screenHtml(id, { markers })}</div></body></html>`;
     await page.setViewportSize({ width: w + PAD * 2, height: 1200 });
     await page.setContent(html, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    const file = path.join(OUT, `scr-${id}.png`);
+    const key = `scr-${id}${markers ? '' : '-clean'}`;
+    const file = path.join(OUT, `${key}.png`);
     const box = await page.locator('#f').boundingBox();
     await page.locator('#f').screenshot({ path: file });
-    sizes['scr-' + id] = { w: Math.round(box.width), h: Math.round(box.height) };
+    sizes[key] = { w: Math.round(box.width), h: Math.round(box.height) };
     console.log('rendered', file);
   }
   if (!useDark) fs.writeFileSync(path.join(OUT, 'sizes.json'), JSON.stringify(sizes, null, 2));
