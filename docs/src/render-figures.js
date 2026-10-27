@@ -1,5 +1,5 @@
 'use strict';
-// 把 figures.js 中的 SVG 渲染为高清 PNG（浅色主题），供 Word 文档嵌入
+// 把 figures.js 中的 SVG、界面稿和图标渲染为高清 PNG（浅色主题），供 Word 与 PPT 嵌入
 // 用法：node render-figures.js [--dark]   输出到 ./build/
 
 const fs = require('fs');
@@ -57,6 +57,19 @@ html,body{margin:0;background:var(--fig-bg)}#f{width:${w}px;padding:${PAD}px;bac
     sizes[key] = { w: Math.round(box.width), h: Math.round(box.height) };
     console.log('rendered', file);
   }
+  // 图标（icons/ 下的 Lucide 图标，ISC 许可）：按色调渲染成透明底 PNG，供 PPT 使用
+  const ICON_DIR = path.join(__dirname, 'icons');
+  const TONES = { accent: tokens.accent, crit: tokens.crit, muted: tokens.muted };
+  await page.setViewportSize({ width: 96, height: 96 });
+  for (const f of fs.readdirSync(ICON_DIR).filter((x) => x.endsWith('.svg'))) {
+    const svg = fs.readFileSync(path.join(ICON_DIR, f), 'utf8').replace(/<!--[\s\S]*?-->/, '');
+    for (const [tone, color] of Object.entries(TONES)) {
+      await page.setContent(`<!doctype html><html><head><style>html,body{margin:0;background:transparent}#f{width:96px;height:96px;color:${color}}#f svg{display:block;width:96px;height:96px}</style></head><body><div id="f">${svg}</div></body></html>`);
+      const file = path.join(OUT, `icon-${path.basename(f, '.svg')}-${tone}${useDark ? '-dark' : ''}.png`);
+      await page.locator('#f').screenshot({ path: file, omitBackground: true });
+    }
+  }
+  console.log('rendered icons');
   if (!useDark) fs.writeFileSync(path.join(OUT, 'sizes.json'), JSON.stringify(sizes, null, 2));
   await browser.close();
 }

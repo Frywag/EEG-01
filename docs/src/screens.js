@@ -42,16 +42,17 @@ function headMap(state = {}) {
 }
 
 // ───────────── 床旁显示屏（1280 × 800，深色）─────────────
+// 按紧急等级 P0 → P2 排列
 const PHASE1 = [
-  ['我手脚麻', 'p1', '不适'],
-  ['我饿了', 'p2', '日常'],
-  ['我头痛', 'p1', '不适'],
   ['快来人！', 'p0', '紧急'],
+  ['我手脚麻', 'p1', '不适'],
+  ['我头痛', 'p1', '不适'],
+  ['我饿了', 'p2', '日常'],
 ];
 
 function bedTop(state, stateCls, extra = '') {
   return `<header class="b-top">
-<span class="b-who">3 床 · 张××</span><span class="b-pack">第一期语料包</span>
+<span class="b-who">3 床 · 张××</span>
 <span class="sp"></span>
 <span class="pill ${stateCls}"><i></i>${state}</span>
 <span class="b-sig">${signalBars(4, 'b')}信号良好</span>
@@ -80,7 +81,7 @@ ${bedTop('识别结果', 'st-blue')}
 <main class="b-main center">
   <p class="b-label">使用者说</p>
   <div class="b-result rel">我饿了${mk(1)}</div>
-  <div class="b-meta rel"><span class="spk">${ICON.speaker}正在语音播报</span><span class="sep"></span><span>${ICON.check}已推送照护端　14:32:05</span>${mk(2, 'mk-r')}</div>
+  <div class="b-meta rel"><span class="spk">${ICON.speaker}正在语音播报</span><span class="sep"></span><span>${ICON.check}已记录　14:32:05</span>${mk(2, 'mk-r')}</div>
   <div class="b-strip rel">${PHASE1.map(([t]) => `<span class="${t === '我饿了' ? 'on' : ''}">${t}</span>`).join('')}${mk(3, 'mk-r')}</div>
   <div class="b-cool rel"><div class="bar"><i style="width:62%"></i></div><span>3 秒后继续监测</span>${mk(4, 'mk-r')}</div>
 </main>
@@ -90,7 +91,7 @@ ${bedTop('识别结果', 'st-blue')}
   bedAlarm: {
     device: 'bed',
     html: () => `<div class="scr bed alarm">
-<header class="b-top"><span class="b-who">3 床 · 张××</span><span class="b-pack">第一期语料包</span><span class="sp"></span><span class="pill st-white"><i></i>紧急报警</span><span class="b-time">14:32</span></header>
+<header class="b-top"><span class="b-who">3 床 · 张××</span><span class="sp"></span><span class="pill st-white"><i></i>紧急报警</span><span class="b-time">14:32</span></header>
 <main class="b-main center">
   <div class="a-icon rel">${ICON.bell}${mk(1)}</div>
   <div class="a-text">快来人！</div>

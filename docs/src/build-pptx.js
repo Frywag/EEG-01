@@ -1,7 +1,7 @@
 'use strict';
 // 生成汇报用 PPT：以五期流程图为骨架，并入确认模式。
 // 流程图、示意图全部用原生形状绘制，可在 PowerPoint 中直接修改；床旁显示屏用 render-figures.js 渲染的界面图。
-// 依赖：先运行 render-figures.js（生成 build/scr-*.png）。
+// 依赖：先运行 render-figures.js（生成 build/scr-*.png 界面图与 build/icon-*.png 图标）。
 const fs = require('fs');
 const path = require('path');
 const pptxgen = require('pptxgenjs');
@@ -63,13 +63,15 @@ pres.defineSlideMaster({
 });
 
 // ───────────────────────── 文献编号 ─────────────────────────
-// 按幻灯片中首次出现的顺序编号；构建结束时检查未定义和未引用的条目
+// 按幻灯片中首次出现的顺序编号；完整条目写在引用页的备注里
 const citeNum = {};
 let citeCount = 0;
 function cite(keys) {
   const nums = keys.map((k) => {
     if (!REFS[k]) throw new Error(`未定义的文献：${k}`);
     if (!citeNum[k]) citeNum[k] = ++citeCount;
+    if (!slideCites.has(curSlide)) slideCites.set(curSlide, new Set());
+    slideCites.get(curSlide).add(k);
     return citeNum[k];
   });
   return '[' + citeRanges(nums).map(([a, b]) => (a === b ? `${a}` : b === a + 1 ? `${a},${b}` : `${a}–${b}`)).join(',') + ']';
@@ -238,9 +240,26 @@ function chip(slide, label, x, y, o = {}) {
   return w;
 }
 
+// 圆形底色上的图标（图标由 render-figures.js 渲染为 build/icon-<名称>-<色调>.png）
+function iconDisc(slide, name, x, y, d, tone = 'accent', bg) {
+  const soft = { accent: K.accentSoft, crit: K.critSoft, muted: K.surface2 }[tone];
+  slide.addShape(pres.shapes.OVAL, { x, y, w: d, h: d, fill: { color: bg || soft }, line: { color: bg || soft, width: 0.5 } });
+  const s = d * 0.56;
+  slide.addImage({ path: path.join(BUILD, `icon-${name}-${tone}.png`), x: x + (d - s) / 2, y: y + (d - s) / 2, w: s, h: s, altText: '' });
+}
+
+// 语料按紧急等级 P0 → P2 排列（同级保持原顺序）
+const LEVEL = { P0: 0, P1: 1, P2: 2 };
+const byLevel = (items) => [...items].sort((a, b) => LEVEL[a[1]] - LEVEL[b[1]]);
+
+// 每页引用过的文献，构建结束时写进该页备注
+const slideCites = new Map();
+let curSlide = null;
+
 function addSlide(layout, title, section) {
   const s = pres.addSlide({ masterName: layout, sectionTitle: section });
   if (title) s.addText(title, { placeholder: 'title' });
+  curSlide = s;
   return s;
 }
 
@@ -269,45 +288,78 @@ pres.addSection({ title: '封面' });
   });
 }
 
-// ───────────────────────── 2 设计思路 ─────────────────────────
-pres.addSection({ title: '设计思路与语料' });
+// ───────────────────────── 2 系统组成 ─────────────────────────
+pres.addSection({ title: '系统与语料' });
 {
-  const s = addSlide('CONTENT', '设计思路', '设计思路与语料');
-  text(s, '需求是明确的：机械通气患者普遍存在沟通困难，现有辅助沟通工具在 ICU 中却使用不多[@tenhoorn2016]；ALS 潜在使用者对脑机接口有明确需求，同时对准确率和误触发提出了具体要求[@huggins2011]。难点在技术上：EEG 信噪比低，实时可用的言语想象脑机接口仍处于早期阶段[@panachakel2021,lopez2022]。因此方案不追求“想什么都能识别”，而是围绕四条原则设计：',
-    M, 1.1, CW, 1.0, { size: 15, lh: 1.25 });
-  const P = [
-    ['少而准', '每期只新增 4 条需求语句。类别越多，言语想象的识别准确率越低[@lee2020]。'],
-    ['识别不了也能沟通', '设“无法确定”出口，转入只问是 / 否的确认模式，由照护者提问兜底。'],
-    ['宁可不说，不能说错', '使用者没有进行言语想象时系统保持安静；把握不足时宁可转入确认，也不输出错误语句。'],
-    ['紧急不漏', '“快来人！”“我呼吸困难”“我要吸痰”单独分级，识别后立即报警。'],
+  const s = addSlide('CONTENT', '系统组成', '系统与语料');
+  const midY = 3.6;
+
+  // 使用者 → EEG 采集设备
+  const card = (x, w, icon, title, sub) => {
+    rect(s, x, 2.35, w, 2.5, { fill: K.surface2, r: 0.12, name: title });
+    iconDisc(s, icon, x + (w - 0.85) / 2, 2.6, 0.85);
+    text(s, title, x + 0.1, 3.6, w - 0.2, 0.4, { size: 15, bold: true, align: 'center', valign: 'middle' });
+    text(s, sub, x + 0.15, 4.05, w - 0.3, 0.6, { size: 11, color: K.muted, align: 'center', lh: 1.2 });
+  };
+  card(M, 1.9, 'user-round', '使用者', '在心里想象说出语句');
+  card(3.1, 1.9, 'brain', 'EEG 采集设备', '头皮 EEG · 实时采集');
+  arrow(s, [[M + 1.9, midY], [3.1, midY]]);
+  tag(s, '言语想象', 2.75, midY - 0.17);
+
+  // 解码：本地与云端两种部署方案并列（尚未确定）
+  const dx = 5.6, dw = 3.75, dy = 1.3, dh = 4.6;
+  arrow(s, [[5.0, midY], [dx, midY]]);
+  tag(s, 'EEG', 5.3, midY - 0.17);
+  rect(s, dx, dy, dw, dh, { fill: K.white, line: K.accent, lw: 1.25, dash: 'dash', r: 0.12, name: '解码' });
+  text(s, '解码', dx + 0.2, dy + 0.12, 1.0, 0.38, { size: 15, bold: true, valign: 'middle' });
+  chip(s, '部署位置待定', dx + dw - 1.45, dy + 0.18, { colors: [K.warn, K.warnSoft], size: 10.5, w: 1.25, h: 0.28 });
+  text(s, '任务态监测 → 分组 → 语句分类 → 确认模式', dx + 0.2, dy + 0.55, dw - 0.4, 0.3, { size: 10, color: K.muted, valign: 'middle' });
+  const option = (y, icon, title, where, pro, con) => {
+    rect(s, dx + 0.2, y, dw - 0.4, 1.4, { fill: K.accentSoft, r: 0.1, name: title });
+    iconDisc(s, icon, dx + 0.35, y + 0.2, 0.62, 'accent', K.white);
+    text(s, title, dx + 1.1, y + 0.13, dw - 1.4, 0.34, { size: 13, bold: true, valign: 'middle' });
+    s.addText([
+      { text: where, options: { fontSize: 10.5, color: K.muted, breakLine: true } },
+      { text: '＋ ', options: { fontSize: 10.5, color: K.new, bold: true } },
+      { text: pro, options: { fontSize: 10.5, color: K.ink, breakLine: true } },
+      { text: '－ ', options: { fontSize: 10.5, color: K.crit, bold: true } },
+      { text: con, options: { fontSize: 10.5, color: K.ink } },
+    ], { x: dx + 1.1, y: y + 0.5, w: dw - 1.35, h: 0.8, valign: 'top', margin: 0, isTextBox: true, lineSpacingMultiple: 1.15 });
+  };
+  option(2.4, 'cpu', '方案 A · 本地解码', '床旁主机运行模型', '实时、不依赖网络', '算力有限，模型逐台更新');
+  tag(s, '或', dx + dw / 2, 4.0, { size: 11, color: K.accent, bold: true });
+  option(4.2, 'cloud', '方案 B · 云端解码', '云端服务器运行模型', '算力充足，模型集中更新', '依赖网络，有传输延迟');
+
+  // 输出：床旁显示屏、声光报警、照护端 App
+  const ox = 9.85, ow = SW - M - ox, oh = 1.25;
+  const outs = [
+    ['monitor', 'accent', '床旁显示屏', ['显示结果、语音播报', '第一、二期也在此操作'], ''],
+    ['bell-ring', 'crit', '声光报警', ['P0 语句触发', '通知护士站和家属'], '第三期上线'],
+    ['smartphone', 'accent', '照护端 App', ['远程提问、开始作答', '接收结果与报警'], '第三期上线'],
   ];
-  const gw = 0.3, cw = (CW - 3 * gw) / 4, cy = 2.35, ch = 2.85;
-  P.forEach(([t, d], i) => {
-    const x = M + i * (cw + gw);
-    rect(s, x, cy, cw, ch, { fill: K.surface2, r: 0.1, name: `原则${i + 1}` });
-    circle(s, x + 0.25, cy + 0.28, 0.46, String(i + 1));
-    text(s, t, x + 0.25, cy + 0.92, cw - 0.5, 0.42, { size: 17, bold: true });
-    text(s, d, x + 0.25, cy + 1.42, cw - 0.5, ch - 1.55, { size: 14, color: K.muted, lh: 1.25 });
+  const oy = (i) => dy + i * ((dh - oh) / 2);
+  arrow(s, [[dx + dw, midY], [9.6, midY]], { head: false });
+  arrow(s, [[9.6, oy(0) + oh / 2], [9.6, oy(2) + oh / 2]], { head: false });
+  outs.forEach(([icon, tone, title, sub, when], i) => {
+    const y = oy(i);
+    arrow(s, [[9.6, y + oh / 2], [ox, y + oh / 2]]);
+    rect(s, ox, y, ow, oh, { fill: K.surface2, r: 0.1, name: title });
+    iconDisc(s, icon, ox + 0.15, y + (oh - 0.62) / 2, 0.62, tone, K.white);
+    text(s, title, ox + 0.9, y + 0.12, ow - 1.0, 0.32, { size: 14, bold: true, valign: 'middle' });
+    text(s, sub, ox + 0.9, y + 0.46, ow - 1.0, 0.42, { size: 10.5, color: K.muted, lh: 1.1, gap: 0 });
+    if (when) chip(s, when, ox + 0.9, y + 0.92, { colors: [K.new, K.newSoft], size: 9.5, w: 0.95, h: 0.24 });
   });
-  // 系统组成
-  const sy = 5.55, bh = 0.78;
-  text(s, '系统组成', M, sy, 1.3, bh, { size: 15, bold: true, valign: 'middle' });
-  const parts = [
-    [1.9, 2.5, ['EEG 采集设备', { t: '头皮 EEG 实时采集', sub: true }]],
-    [5.0, 3.3, ['床旁主机', { t: '本地实时识别，不依赖网络', sub: true }]],
-    [8.9, 1.8, ['床旁显示屏', { t: '面向使用者', sub: true }]],
-    [10.95, 1.88, ['照护端 App', { t: '提问 · 作答 · 报警', sub: true }]],
-  ];
-  parts.forEach(([x, w, l], i) => box(s, x, sy, w, bh, l, { kind: i === 1 ? 'accent' : 'plain', size: 13, subSize: 11 }));
-  arrow(s, [[4.4, sy + bh / 2], [5.0, sy + bh / 2]]);
-  arrow(s, [[8.3, sy + bh / 2], [8.9, sy + bh / 2]]);
-  tag(s, '+', 10.825, sy + bh / 2, { size: 14, bold: true });
+
+  // 闭环：照护者操作与确认结果回到解码端
+  const appX = ox + ow / 2, loopY = 6.4;
+  arrow(s, [[appX, oy(2) + oh], [appX, loopY], [dx + dw / 2, loopY], [dx + dw / 2, dy + dh]], { dashed: true });
+  tag(s, '照护者操作 · 确认结果回传，用于个人模型持续更新', (appX + dx + dw / 2) / 2, loopY, { size: 10.5, bg: true });
 }
 
 // ───────────────────────── 3 五期语料 ─────────────────────────
 {
-  const s = addSlide('CONTENT', '五期语料', '设计思路与语料');
-  text(s, '每期新增 4 条需求语句，逐期累加；“是 / 否”两条应答语句各期共用。同类研究也以患者沟通短语作为言语想象语料，如 help me、pain、toilet、yes 等[@lee2020,jeong2022]。',
+  const s = addSlide('CONTENT', '五期语料', '系统与语料');
+  text(s, '每期新增 4 条需求语句，逐期累加；“是 / 否”两条应答语句各期共用。',
     M, 1.1, CW, 0.62, { size: 14, lh: 1.25 });
   const gw = 0.25, cw = (CW - 4 * gw) / 5, top = 1.95, ch = 3.05;
   PHASES.forEach((p, i) => {
@@ -315,7 +367,7 @@ pres.addSection({ title: '设计思路与语料' });
     rect(s, x, top, cw, ch, { fill: K.white, line: K.line, r: 0.1, name: p.n });
     text(s, p.n, x + 0.2, top + 0.18, 1.2, 0.4, { size: 17, bold: true, valign: 'middle' });
     text(s, `累计 ${4 * (i + 1)} 条`, x + cw - 1.2, top + 0.18, 1.0, 0.4, { size: 11, color: K.muted, align: 'right', valign: 'middle' });
-    p.items.forEach(([t, lv], j) => {
+    byLevel(p.items).forEach(([t, lv], j) => {
       const ry = top + 0.78 + j * 0.54;
       text(s, t, x + 0.2, ry, cw - 0.85, 0.4, { size: 15, valign: 'middle' });
       chip(s, lv, x + cw - 0.62, ry + 0.07, { w: 0.44 });
@@ -335,10 +387,6 @@ pres.addSection({ title: '设计思路与语料' });
     text(s, d, lx + w + 0.1, 5.97, 2.4, 0.32, { size: 12, color: K.muted, valign: 'middle' });
     lx += w + 0.1 + textWidth(d, 12) + 0.45;
   });
-  // 建议
-  text(s, [
-    '**建议：**“我呼吸困难”“我要吸痰”属于 P0，却分别在第二、三期上线；若首个落地场景是 ICU 或呼吸科，建议提前到第一期。P0 语句第一期就有，声光报警也建议随第一期上线（原计划第三期）。',
-  ], M, 6.42, CW, 0.62, { size: 12, color: K.muted, boldColor: K.ink, lh: 1.2 });
 }
 
 // ───────────────────────── 4–8 五期流程 ─────────────────────────
@@ -347,6 +395,7 @@ pres.addSection({ title: '设计思路与语料' });
 const FEATURES = [
   { from: 2, key: 'calib' }, // 几分钟的快速校准
   { from: 3, key: 'alarm' }, // 声光报警
+  { from: 3, key: 'app' }, // 远程控制的照护端 App
 ];
 const has = (n, key) => n >= FEATURES.find((f) => f.key === key).from;
 
@@ -367,7 +416,7 @@ PHASES.forEach((p, idx) => {
   const adds = [n === 1 ? '需求语句 4 条 + 是 / 否' : `需求语句 +4（累计 ${total} 条）`];
   if (n === 1) adds.push('确认模式');
   if (n === 2) adds.push('几分钟的快速校准');
-  if (n === 3) adds.push('声光报警');
+  if (n === 3) adds.push('照护端 App（远程控制）', '声光报警');
   let cx = SW - M;
   [...adds].reverse().forEach((a) => {
     const w = textWidth(a, 11) + 0.3;
@@ -437,8 +486,12 @@ PHASES.forEach((p, idx) => {
   arrow(s, [[c2c, yB + 0.425], [c2c, yTop]]);
   arrow(s, [[5.1, yB + 0.425], [5.1, yBus], [6.6, yBus], [6.6, yTop]]);
   box(s, M, yTop, 2.2, 0.75, [{ t: '最大概率 < 低阈值', sub: true }, '无效解码', { t: '不输出 · 轻音提示', sub: true }]);
-  box(s, c2, yTop, c2w, 0.75, [{ t: '介于高低阈值之间', sub: true }, '重新解码一次', { t: '截取新的解码窗再分类', sub: true }]);
-  box(s, c3, yTop, c3w, 0.75, [{ t: '最大概率 ≥ 高阈值', sub: true }, '输出需求语句', { t: '语音 · 屏幕 · 照护端', sub: true }], { kind: 'accent' });
+  const app = has(n, 'app');
+  box(s, c2, yTop, c2w, 0.75, [{ t: '介于两阈值之间 · 或语料外', sub: true }, '重新解码一次', { t: '截取新的解码窗再分类', sub: true }]);
+  box(s, c3, yTop, c3w, 0.75, [
+    { t: '最大概率 ≥ 高阈值', sub: true }, '输出需求语句',
+    { t: app ? '语音 · 床旁屏 · 照护端 App' : '语音 · 床旁屏', sub: true, color: n === 3 ? K.new : undefined },
+  ], { kind: 'accent' });
 
   // 声光报警（第三期起）
   const alarm = has(n, 'alarm');
@@ -460,11 +513,12 @@ PHASES.forEach((p, idx) => {
   text(s, [[`需求语句 · 累计 ${total} 条`, { bold: true, size: 12 }]], px + 0.15, py + 0.12, pw - 0.3, 0.3, { size: 12 });
   // 每期一组：编号单独一列，语句两行、每行两句；本期新增的一组用绿色
   PHASES.slice(0, n).forEach((q, i) => {
-    const t = q.items.map(([x]) => x);
+    const t = byLevel(q.items).map(([x]) => x);
     const o = { size: 10.5, color: i === n - 1 ? K.new : K.ink, bold: i === n - 1 };
     const gy = py + 0.5 + i * 0.47;
     text(s, '①②③④⑤'[i], px + 0.15, gy, 0.25, 0.2, o);
-    text(s, [`${t[0]}、${t[1]}`, `${t[2]}、${t[3]}`], px + 0.42, gy, pw - 0.5, 0.42, { ...o, gap: 0, lh: 1.05 });
+    const join = (a, b) => (/[！？]$/.test(a) ? a + b : `${a}、${b}`); // 句末已有标点时不再加顿号
+    text(s, [join(t[0], t[1]), join(t[2], t[3])], px + 0.42, gy, pw - 0.5, 0.42, { ...o, gap: 0, lh: 1.05 });
   });
   text(s, [['应答语句：是 / 否', { size: 11, bold: true, color: K.accent }]], px + 0.15, pb - 1.12, pw - 0.3, 0.3, { size: 11 });
   s.addShape(pres.shapes.LINE, { x: px + 0.15, y: pb - 0.76, w: pw - 0.3, h: 0, line: { color: K.line, width: 0.75 } });
@@ -479,7 +533,7 @@ PHASES.forEach((p, idx) => {
   ], { x: cx0 + 0.15, y: cy0 + 0.06, w: 8, h: 0.3, valign: 'middle', margin: 0, isTextBox: true });
   const steps = [
     ['① 切换是 / 否模型', '自动触发'],
-    ['② 显示 Top-2 候选', '照护端 · 先问最可能的'],
+    ['② 显示 Top-2 候选', app ? '照护端 · 先问最可能的' : '床旁屏 · 先问最可能的'],
     ['③ 照护者提问', '“你是不是想……？”'],
     ['④ 点击“开始作答”', '锁定作答时间窗'],
     ['⑤ 使用者作答', '想象是 / 否 · 新数据'],
@@ -487,7 +541,7 @@ PHASES.forEach((p, idx) => {
   const sx0 = cx0 + 0.15, sw = 1.75, sg = 0.25, sy = cy0 + 0.4, sh = 0.72;
   steps.forEach(([a, b], i) => {
     const x = sx0 + i * (sw + sg);
-    box(s, x, sy, sw, sh, [a, { t: b, sub: true }], { size: 11, kind: 'plain' });
+    box(s, x, sy, sw, sh, [a, { t: b, sub: true, color: i === 1 && n === 3 ? K.new : undefined }], { size: 11, kind: 'plain' });
     arrow(s, [[x + sw, sy + sh / 2], [x + sw + sg, sy + sh / 2]]);
   });
   const ox = sx0 + 5 * sw + 5 * sg;
@@ -502,46 +556,63 @@ PHASES.forEach((p, idx) => {
 });
 
 // ───────────────────────── 9 “无法确定”如何判定 ─────────────────────────
+// 两种“无法确定”分两步判：先查是否语料外（开集识别 / “其他”类），再看置信度（三档阈值）
 pres.addSection({ title: '关键设计' });
 {
   const s = addSlide('CONTENT', '“无法确定”如何判定', '关键设计');
-  text(s, '“无法确定”包含两种情况：想的是语料之一但信号不清，或者想的根本不在语料里。两种情况都采不到“标准”样本，所以不单独训练这一类。',
-    M, 1.1, CW, 0.62, { size: 14, lh: 1.25 });
-  // 三档阈值示意
-  const bx = 1.0, bw = 11.35, by = 2.45, bh = 0.5;
-  const lo = bx + bw * 0.3, hi = bx + bw * 0.7, p0hi = bx + bw * 0.58;
-  text(s, '最大类别概率（标定后）', bx, 1.9, 4, 0.3, { size: 11, color: K.muted });
-  rect(s, bx, by, lo - bx, bh, { fill: K.surface2, line: K.strong, lw: 0.75 });
-  rect(s, lo, by, hi - lo, bh, { fill: K.accentSoft, line: K.accent, lw: 0.75 });
-  rect(s, hi, by, bx + bw - hi, bh, { fill: K.accent, line: K.accent, lw: 0.75 });
-  tag(s, '0', bx, by + bh + 0.18, { size: 10 });
-  tag(s, '1', bx + bw, by + bh + 0.18, { size: 10 });
-  tag(s, '低阈值', lo, by - 0.16, { size: 11, color: K.ink, bold: true });
-  tag(s, '高阈值', hi, by - 0.16, { size: 11, color: K.ink, bold: true });
-  s.addShape(pres.shapes.LINE, { x: p0hi, y: by - 0.06, w: 0, h: bh + 0.12, line: { color: K.crit, width: 2, dashType: 'dash' } });
-  tag(s, 'P0 语句的高阈值单独放低，宁可误报', p0hi, by + bh + 0.2, { size: 10, color: K.crit, bold: true });
-  const zone = (x, w, t, d, color) => text(s, [[t, { bold: true, size: 13, color }], [d, { size: 12, color: K.muted }]], x, by + bh + 0.45, w, 0.75, { gap: 2 });
-  zone(bx, lo - bx - 0.2, '无效解码', '不输出，轻音提示，使用者可再想一次', K.ink);
-  zone(lo + 0.1, hi - lo - 0.2, '无法确定 → 确认模式', '先重新解码一次，仍落在这一档才进入确认模式', K.accent);
-  zone(hi + 0.1, bx + bw - hi - 0.1, '确定 → 输出', '输出需求语句；P0 同时报警', K.accent);
+  text(s, '“无法确定”有两种情况：想的根本不在语料里，或者想的是语料之一但信号不清。前一种分类器仍可能给出很高的概率，必须先单独检测；后一种看概率就能发现。所以分两步判定，任一步判为“无法确定”都进入确认模式。',
+    M, 1.05, CW, 0.7, { size: 14, lh: 1.25 });
 
-  // 判定条件
-  text(s, [['满足任一条件即判为“无法确定”', { bold: true, size: 15 }]], M, 4.45, CW, 0.35, {});
-  const C = [
-    ['置信度拒识', '最高类别概率不够高，或前两名差距太小[@geifman2017]。'],
-    ['开集识别', '当前 EEG 与语料中任何语句都不像[@scheirer2013]。'],
-    ['“其他”类', '用语料外言语想象数据专门训练的“其他”类得分最高[@hendrycks2019]。'],
-  ];
-  const gw = 0.3, cw = (CW - 2 * gw) / 3;
-  C.forEach(([t, d], i) => {
-    const x = M + i * (cw + gw);
-    rect(s, x, 4.9, cw, 1.3, { fill: K.surface2, r: 0.1 });
-    circle(s, x + 0.2, 5.05, 0.36, String(i + 1), { size: 12 });
-    text(s, t, x + 0.7, 5.03, cw - 0.9, 0.4, { size: 15, bold: true, valign: 'middle' });
-    text(s, d, x + 0.2, 5.5, cw - 0.4, 0.65, { size: 12.5, color: K.muted, lh: 1.2 });
+  const top = 2.0, ch = 3.65, midY = top + ch / 2;
+  box(s, M, midY - 0.5, 1.5, 1.0, ['需求语句分类', { t: '输出各类概率', sub: true }], { kind: 'accent', size: 12 });
+
+  // 第一步：是否语料外
+  const ax = 2.4, aw = 4.05;
+  arrow(s, [[M + 1.5, midY], [ax, midY]]);
+  rect(s, ax, top, aw, ch, { fill: K.surface2, r: 0.12, name: '第一步' });
+  text(s, [['第一步 · 是否语料外', { bold: true, size: 15 }], ['针对：想的根本不在语料里', { bold: true, size: 11, color: K.accent }]],
+    ax + 0.25, top + 0.15, aw - 0.5, 0.65, { gap: 2 });
+  text(s, '分类器只会在已知语句里挑，遇到语料外的想法也可能给出很高的概率，所以先单独把关。',
+    ax + 0.25, top + 0.85, aw - 0.5, 0.5, { size: 11.5, color: K.muted, lh: 1.2 });
+  [
+    ['开集识别', '当前 EEG 与语料中任何语句都不像[@scheirer2013]'],
+    ['“其他”类', '用语料外数据训练的“其他”类得分最高[@hendrycks2019]'],
+  ].forEach(([t, d], i) => {
+    const y = top + 1.45 + i * 0.86;
+    rect(s, ax + 0.25, y, aw - 0.5, 0.76, { fill: K.white, r: 0.08 });
+    circle(s, ax + 0.38, y + 0.2, 0.34, String(i + 1), { size: 11 });
+    text(s, [[t, { bold: true, size: 12.5 }], [d, { size: 10.5, color: K.muted }]], ax + 0.85, y + 0.07, aw - 1.2, 0.66, { gap: 0, lh: 1.1 });
   });
-  text(s, '阈值在“输出准确率”和“无法确定比例”之间权衡[@geifman2017]，原则是宁可多问一句，也不输出错的。',
-    M, 6.45, CW, 0.4, { size: 13, color: K.ink });
+  text(s, [['任一成立 → 判为“无法确定”', { bold: true, size: 12.5, color: K.accent }]], ax + 0.25, top + ch - 0.45, aw - 0.5, 0.32, { valign: 'middle' });
+
+  // 第二步：置信度拒识（三档阈值）
+  const bx = ax + aw + 0.5, bw = SW - M - bx;
+  arrow(s, [[ax + aw, midY], [bx, midY]]);
+  tag(s, '否', ax + aw + 0.25, midY - 0.16);
+  rect(s, bx, top, bw, ch, { fill: K.surface2, r: 0.12, name: '第二步' });
+  text(s, [['第二步 · 置信度拒识', { bold: true, size: 15 }], ['针对：想的是语料之一，但信号不清', { bold: true, size: 11, color: K.accent }]],
+    bx + 0.25, top + 0.15, bw - 0.5, 0.65, { gap: 2 });
+  text(s, '看标定后的最大类别概率落在哪一档[@geifman2017]：', bx + 0.25, top + 0.85, bw - 0.5, 0.3, { size: 11.5, color: K.muted });
+  const barX = bx + 0.3, barW = bw - 0.6, barY = top + 1.75, barH = 0.45;
+  const lo = barX + barW * 0.3, hi = barX + barW * 0.7, p0 = barX + barW * 0.58;
+  rect(s, barX, barY, lo - barX, barH, { fill: K.white, line: K.strong, lw: 0.75 });
+  rect(s, lo, barY, hi - lo, barH, { fill: K.accentSoft, line: K.accent, lw: 0.75 });
+  rect(s, hi, barY, barX + barW - hi, barH, { fill: K.accent, line: K.accent, lw: 0.75 });
+  tag(s, '低阈值', lo, barY - 0.15, { size: 10.5, color: K.ink, bold: true });
+  tag(s, '高阈值', hi, barY - 0.15, { size: 10.5, color: K.ink, bold: true });
+  tag(s, '0', barX, barY + barH + 0.14, { size: 10 });
+  tag(s, '1', barX + barW, barY + barH + 0.14, { size: 10 });
+  s.addShape(pres.shapes.LINE, { x: p0, y: barY - 0.06, w: 0, h: barH + 0.12, line: { color: K.crit, width: 2, dashType: 'dash' } });
+  tag(s, 'P0 语句的高阈值单独放低', p0, barY + barH + 0.16, { size: 10, color: K.crit, bold: true });
+  const zone = (x, w, t, d, color) => text(s, [[t, { bold: true, size: 12.5, color }], [d, { size: 11, color: K.muted }]], x, barY + barH + 0.42, w, 0.65, { gap: 1 });
+  zone(barX, lo - barX - 0.1, '无效解码', '不输出，轻音提示', K.ink);
+  zone(lo + 0.08, hi - lo - 0.16, '无法确定', '前两名差距太小也算', K.accent);
+  zone(hi + 0.08, barX + barW - hi - 0.08, '确定 → 输出', 'P0 同时报警', K.accent);
+
+  text(s, [
+    '判为“无法确定”后先重新解码一次，仍不确定再进入确认模式。',
+    '阈值在“输出准确率”和“无法确定比例”之间权衡[@geifman2017]，原则是宁可多问一句，也不输出错的。',
+  ], M, 5.95, CW, 0.75, { size: 13, gap: 3 });
 }
 
 // ───────────────────────── 10 确认模式 ─────────────────────────
@@ -585,12 +656,12 @@ pres.addSection({ title: '关键设计' });
   const P = [
     ['先问最可能的', '系统把可能性最高的 2 个候选推给照护者，避免盲猜；都不是时再从大类问到具体。'],
     ['问完再锁定作答时间窗', '照护者问完点击“开始作答”，系统只在随后几秒内识别。知道任务何时开始的同步识别，比随时自主发起的异步识别容易得多[@townsend2004]。'],
-    ['“否”必须主动作答', '时间窗内没有检测到作答时提示再问一次，不当作“否”，否则空闲状态会被误判为否定。'],
-    ['确认结果就是标注数据', '答“是”的那段 EEG 带上了可信标签，可用于个人模型的持续更新；EEG 跨天不稳定，使用中的自适应更新能明显提升性能[@shenoy2006]。'],
+    ['“否”必须主动作答', '时间窗内没有检测到作答时提示再问一次，不当作“否”。'],
+    ['确认结果转化为标注数据', '答“是”的那段 EEG 带上了可信标签，可用于个人模型的持续更新；EEG 跨天不稳定，使用中的自适应更新能明显提升性能[@shenoy2006]。'],
   ];
   const rx = 8.25, rw = SW - M - rx;
   let ry = 1.65;
-  const hs = [1.05, 1.32, 1.05, 1.32];
+  const hs = [1.05, 1.32, 0.82, 1.32];
   P.forEach(([t, d], i) => {
     rect(s, rx, ry, rw, hs[i], { fill: K.surface2, r: 0.08 });
     text(s, [[t, { bold: true, size: 14 }], [d, { size: 12, color: K.muted }]], rx + 0.18, ry + 0.1, rw - 0.36, hs[i] - 0.15, { gap: 3, lh: 1.2 });
@@ -603,14 +674,13 @@ pres.addSection({ title: '关键设计' });
   const s = addSlide('CONTENT', '床旁显示屏', '关键设计');
   text(s, [
     '床旁显示屏随识别状态切换，面向使用者，也让床旁的人看清结果。',
-    '提问、开始作答、解除报警等操作都由照护者在照护端 App 上完成，使用者不需要任何动作。',
-    ['示例为第一期界面。', { size: 12, color: K.muted }],
+    '提问、开始作答、解除报警等操作由照护者完成：第一、二期在床旁操作，第三期起可用照护端 App 远程操作。使用者不需要任何动作。',
   ], M, 1.15, 3.55, 3.2, { size: 14, lh: 1.3, gap: 10 });
   const items = [
     ['bedIdle', '待机', '提示可以说的需求语句'],
     ['bedOutput', '识别结果', '大字显示并语音播报'],
     ['bedConfirm', '确认模式', '显示问题，倒计时作答'],
-    ['bedAlarm', '紧急报警', '全屏红色，照护者到场确认后解除'],
+    ['bedAlarm', '紧急报警', '第三期起；全屏红色，到场确认后解除'],
   ];
   const gx = 4.35, gy = 1.1, gw = 0.3, gh = 0.22;
   const iw = (SW - M - gx - gw) / 2;
@@ -627,209 +697,15 @@ pres.addSection({ title: '关键设计' });
   });
 }
 
-// ───────────────────────── 12 研发路线 ─────────────────────────
-pres.addSection({ title: '研发与评估' });
-{
-  const s = addSlide('CONTENT', '研发路线', '研发与评估');
-  const P = [
-    ['平台先行，语料叠加', '第一期建成采集、实时识别、显示屏、照护端和是 / 否确认模块；之后每期主要新增 4 条语句的模型。'],
-    ['先同步，后异步', '每期先用“提示后作答”的同步范式验证识别能力，再接入任务态 / 空闲态监测，开放随时自主表达[@mason2000,townsend2004]。'],
-    ['先健康被试，后目标使用者', '用健康被试打磨范式和算法，但第一期就纳入目标使用者，以他们的实际效果为准[@kubler2014]。'],
-  ];
-  const gw = 0.3, cw = (CW - 2 * gw) / 3;
-  P.forEach(([t, d], i) => {
-    const x = M + i * (cw + gw);
-    rect(s, x, 1.1, cw, 1.55, { fill: K.surface2, r: 0.1 });
-    text(s, [[t, { bold: true, size: 15 }], [d, { size: 12, color: K.muted }]], x + 0.2, 1.2, cw - 0.4, 1.4, { gap: 4, lh: 1.2 });
-  });
-
-  // 五期路线图（原文档图 8，平台里程碑并入骨架中的新增功能）
-  const x0 = 2.3, x1 = 12.6, units = 12.5;
-  const X = (u) => x0 + ((x1 - x0) * u) / units;
-  const segNames = ['定义', '数据', '模型', '验证'];
-  const segColors = ['D3DFEF', 'A2BBDD', '6A93C9', '2862AD'];
-  const rows = [
-    { start: 0, segs: [0.75, 1.5, 1.5, 1.25] },
-    { start: 3.75, segs: [0.5, 0.75, 0.75, 0.75] },
-    { start: 5.75, segs: [0.5, 0.75, 0.75, 0.75] },
-    { start: 7.75, segs: [0.5, 0.75, 0.75, 0.75] },
-    { start: 9.75, segs: [0.5, 0.75, 0.75, 0.75] },
-  ];
-  const short = [
-    '手脚麻 · 饿了 · 头痛 · 快来人', '坐起来 · 休息 · 呼吸困难 · 冷', '吸痰 · 痒 · 洗澡 · 太吵',
-    '按摩 · 刺眼 · 大便 · 关门', '探望致谢 · 电视 · 肚子疼 · 透气',
-  ];
-  const milestones = [
-    [3.75, '平台 MVP · 是 / 否 · 确认模式'],
-    [5.75, '快速校准'],
-    [7.75, '声光报警 · 数据闭环 · 在线自适应'],
-    [9.75, '跨被试预训练'],
-    [12.5, '五期语料全部上线'],
-  ];
-  // 图例
-  let lx = x0;
-  segNames.forEach((nme, i) => {
-    rect(s, lx, 2.95, 0.26, 0.15, { fill: segColors[i] });
-    text(s, nme, lx + 0.32, 2.9, 0.6, 0.25, { size: 10, color: K.muted, valign: 'middle' });
-    lx += 0.95;
-  });
-  s.addShape(pres.shapes.DIAMOND, { x: lx, y: 2.94, w: 0.17, h: 0.17, fill: { color: K.accent }, line: { color: K.accent, width: 0.5 } });
-  text(s, '平台里程碑', lx + 0.25, 2.9, 1.2, 0.25, { size: 10, color: K.muted, valign: 'middle' });
-
-  const py = 3.72;
-  text(s, '平台与公共能力', M, py - 0.17, 1.75, 0.34, { size: 12, bold: true, valign: 'middle' });
-  rows.slice(1).forEach((r) => s.addShape(pres.shapes.LINE, { x: X(r.start), y: py + 0.15, w: 0, h: 2.6, line: { color: K.line, width: 0.75, dashType: 'dash' } }));
-  rect(s, x0, py - 0.06, x1 - x0, 0.12, { fill: K.surface2, line: K.strong, lw: 0.75, r: 0.06 });
-  // 里程碑标签上下交错，避免相邻标签挤在一起
-  milestones.forEach(([u, t], i) => {
-    const x = X(u);
-    s.addShape(pres.shapes.DIAMOND, { x: x - 0.11, y: py - 0.11, w: 0.22, h: 0.22, fill: { color: K.accent }, line: { color: K.white, width: 0.75 } });
-    tag(s, t, x, i % 2 ? py + 0.27 : py - 0.28, { size: 10, color: K.ink, bg: true, align: i === milestones.length - 1 ? 'right' : 'center' });
-  });
-  rows.forEach((r, i) => {
-    const y = 4.42 + i * 0.5;
-    text(s, PHASES[i].n, M, y - 0.17, 1.2, 0.34, { size: 12, bold: true, valign: 'middle' });
-    let u = r.start;
-    r.segs.forEach((len, k) => {
-      rect(s, X(u), y - 0.08, X(u + len) - X(u), 0.16, { fill: segColors[k] });
-      u += len;
-    });
-    const label = `${'①②③④⑤'[i]} ${short[i]}`;
-    const fits = X(r.start) + textWidth(label, 10) <= x1;
-    tag(s, label, fits ? X(r.start) : X(u), y - 0.22, { size: 10, align: fits ? 'left' : 'right' });
-  });
-  arrow(s, [[x0, 6.75], [x1, 6.75]]);
-  tag(s, '时间（示意：相邻两期交叠推进，具体周期按团队资源排定）', (x0 + x1) / 2, 6.95, { size: 10 });
-}
-
-// ───────────────────────── 13 单期研发流程 ─────────────────────────
-{
-  const s = addSlide('CONTENT', '单期研发流程', '研发与评估');
-  const rows = [
-    ['定义', ['① 语料与范式定义', '语料 · 言语想象指导语 · 范式'], ['② 采集方案与伦理审查', '被试标准 · 知情同意 · 数据安全'], ['G1', '方案评审', '未通过：修改方案']],
-    ['数据', ['③ 数据采集', '健康被试 → 目标使用者'], ['④ 数据质控与预处理', '坏导 · 伪迹 · 不合格试次剔除'], ['G2', '数据评审', '未通过：补采数据']],
-    ['模型', ['⑤ 模型开发与离线评估', '四级模型 · 阈值标定'], ['⑥ 在线闭环测试', '伪在线回放 → 实时在线'], ['G3', '性能评审', '未通过：返回 ③ 或 ⑤']],
-    ['交付', ['⑦ 系统集成与可用性测试', '实时引擎 · 照护端联调'], ['⑧ 场景验证', '真实病房 / 居家试用'], ['G4', '发布评审', '未通过：修复后复验']],
-  ];
-  const ax = 2.1, aw = 2.9, bx = 5.6, bw = 2.9, gx = 9.4, bh = 0.72;
-  const loopTop = 1.42;
-  rows.forEach(([stage, a, b, g], i) => {
-    const y = 2.1 + i * 1.08;
-    box(s, M, y - 0.22, 1.1, 0.44, [stage], { kind: 'term', pill: true, size: 13 });
-    box(s, ax, y - bh / 2, aw, bh, [a[0], { t: a[1], sub: true }], { size: 12.5, subSize: 10.5 });
-    box(s, bx, y - bh / 2, bw, bh, [b[0], { t: b[1], sub: true }], { size: 12.5, subSize: 10.5 });
-    arrow(s, [[ax + aw, y], [bx, y]]);
-    arrow(s, [[bx + bw, y], [gx - 0.5, y]]);
-    dia(s, gx, y, 1.0, 0.7, [g[0]], { kind: 'gate', size: 12.5 });
-    text(s, [[g[1], { bold: true, size: 13 }], [g[2], { size: 11, color: K.muted }]], gx + 0.65, y - 0.3, 2.6, 0.62, { gap: 1 });
-    if (i < rows.length - 1) {
-      arrow(s, [[gx, y + 0.35], [gx, y + 0.56], [ax + aw / 2, y + 0.56], [ax + aw / 2, y + 1.08 - bh / 2]]);
-      tag(s, '通过', gx + 0.08, y + 0.45, { size: 10, align: 'left' });
-    }
-  });
-  const yLast = 2.1 + 3 * 1.08;
-  arrow(s, [[gx, yLast + 0.35], [gx, 6.0]]);
-  tag(s, '通过', gx + 0.08, yLast + 0.48, { size: 10, align: 'left' });
-  box(s, gx - 1.05, 6.0, 2.1, 0.46, ['发布本期语料包'], { kind: 'solid', pill: true, size: 13 });
-  arrow(s, [[gx + 1.05, 6.23], [12.55, 6.23], [12.55, loopTop], [ax + aw / 2, loopTop], [ax + aw / 2, 2.1 - bh / 2]], { dashed: true });
-  tag(s, '下一期：复用平台、数据与模型', 7.3, loopTop, { size: 10.5, bg: true });
-  text(s, '每一期按相同的 8 个环节推进，每个阶段末设评审门；相邻两期交叠进行。', M, 6.72, 8, 0.32, { size: 12, color: K.muted });
-}
-
-// ───────────────────────── 14 数据与模型要点 ─────────────────────────
-{
-  const s = addSlide('CONTENT', '数据与模型要点', '研发与评估');
-  const P = [
-    ['采四类数据', '需求语句、是 / 否、空闲态（包括交谈、看电视等真实干扰），以及语料外的“其他”。中文可参考 Chisco 言语想象数据集[@zhang2024]。'],
-    ['随机呈现语句', '按语句分块采集时，模型会学到时间相关的伪迹而非语句本身；随机呈现后识别率降到随机水平[@porbadnigk2009]。'],
-    ['不发声、不动嘴', '言语想象时的轻微发音动作会产生肌电[@goncharova2003]，指导语和对照实验都要控制这一点。'],
-    ['一个主干，多个输出头', '各级判定共用特征提取主干，每期只在需求语句输出头上增加 4 类；方法从黎曼几何[@barachant2012]等基线起步，再到 EEGNet[@lawhern2018] 等轻量网络。'],
-    ['个体化与标定', '跨被试预训练加个人快速校准，缩短校准时间[@wu2022]；输出概率先标定（如温度缩放[@guo2017]）再设高低阈值。'],
-  ];
-  const top = 1.2, rh = 1.12;
-  P.forEach(([t, d], i) => {
-    const y = top + i * rh;
-    if (i > 0) s.addShape(pres.shapes.LINE, { x: M, y: y - 0.08, w: CW, h: 0, line: { color: K.line, width: 0.75 } });
-    circle(s, M, y + 0.22, 0.44, String(i + 1));
-    text(s, t, M + 0.7, y + 0.2, 2.6, 0.48, { size: 16, bold: true, valign: 'middle' });
-    text(s, d, 3.7, y, SW - M - 3.7, 0.88, { size: 14, color: K.ink, valign: 'middle', lh: 1.25 });
-  });
-}
-
-// ───────────────────────── 15 评估重点 ─────────────────────────
-{
-  const s = addSlide('CONTENT', '评估重点', '研发与评估');
-  // 左：用户调查数据
-  const lw = 4.3;
-  rect(s, M, 1.15, lw, 5.35, { fill: K.surface2, r: 0.1 });
-  text(s, [['ALS 潜在使用者调查', { bold: true, size: 14 }]], M + 0.3, 1.35, lw - 0.6, 0.35, {});
-  const stat = (y, num, d) => {
-    text(s, num, M + 0.3, y, lw - 0.6, 0.85, { size: 54, bold: true, color: K.accent, valign: 'middle' });
-    text(s, d, M + 0.3, y + 0.9, lw - 0.6, 0.8, { size: 13, color: K.ink, lh: 1.25 });
-  };
-  stat(1.85, '84%', '的受访者可接受：待机时误触发不超过每 2–4 小时一次');
-  stat(3.75, '84%', '的受访者可接受：识别准确率不低于 90%');
-  text(s, `来源：Huggins 等，2011[@huggins2011]`, M + 0.3, 5.95, lw - 0.6, 0.3, { size: 10.5, color: K.muted });
-  // 右：指标
-  const rx = M + lw + 0.45, rw = SW - M - rx;
-  const P = [
-    ['空闲态误触发率（次 / 小时）', '每期发布的硬门槛。'],
-    ['输出准确率', '优先于覆盖率，要与“无法确定”比例一起看。'],
-    ['是 / 否准确率', '要求最高，它是整个系统的兜底。'],
-    ['P0 召回率', '单独统计，紧急需求不能漏。'],
-    ['端到端沟通成功率与耗时', '含确认轮次，最能反映实际价值。'],
-  ];
-  P.forEach(([t, d], i) => {
-    const y = 1.15 + i * 0.98;
-    circle(s, rx, y + 0.12, 0.4, String(i + 1), { size: 13 });
-    text(s, [[t, { bold: true, size: 15 }], [d, { size: 13, color: K.muted }]], rx + 0.6, y + 0.05, rw - 0.6, 0.85, { gap: 2 });
-  });
-  text(s, '具体目标值在第一期取得基线数据后确定。', rx, 6.15, rw, 0.35, { size: 13, color: K.ink, bold: true });
-}
-
-// ───────────────────────── 16 主要风险 ─────────────────────────
-{
-  const s = addSlide('CONTENT', '主要风险', '研发与评估');
-  const R = [
-    ['识别率达不到预期[@lopez2022]', '每期少量新增、确认模式兜底、同步范式先行、个体化校准。'],
-    ['跨天、跨人的信号漂移', '每次使用前快速校准，使用中在线自适应[@shenoy2006,wu2022]。'],
-    ['模型学到的是伪迹而不是言语想象', '随机呈现、伪迹检测和对照实验。'],
-    ['紧急需求漏报', 'P0 单独分级、低阈值报警；本系统是辅助沟通工具，不替代医疗监护设备。'],
-    ['合规', '尽早开展医疗器械分类界定[@nmpa2024]，研究阶段做伦理审查[@nhc2023,most2024]，EEG 与健康数据按敏感个人信息管理[@pipl2021]。'],
-  ];
-  const lw = 4.2, top = 1.2, rh = 1.0;
-  text(s, [['风险', { bold: true, size: 12, color: K.muted }]], M + 0.2, top, lw, 0.3, {});
-  text(s, [['对策', { bold: true, size: 12, color: K.muted }]], M + lw + 0.6, top, 4, 0.3, {});
-  R.forEach(([r, d], i) => {
-    const y = top + 0.42 + i * rh;
-    rect(s, M, y, lw, rh - 0.16, { fill: K.critSoft, r: 0.08 });
-    text(s, r, M + 0.2, y, lw - 0.4, rh - 0.16, { size: 15, bold: true, valign: 'middle', color: K.ink });
-    arrow(s, [[M + lw + 0.08, y + (rh - 0.16) / 2], [M + lw + 0.45, y + (rh - 0.16) / 2]]);
-    text(s, d, M + lw + 0.6, y, CW - lw - 0.6, rh - 0.16, { size: 14, valign: 'middle', lh: 1.25 });
-  });
-}
-
-// ───────────────────────── 17–18 参考文献 ─────────────────────────
-pres.addSection({ title: '参考文献' });
-{
-  const unused = Object.keys(REFS).filter((k) => !citeNum[k]);
-  if (unused.length) throw new Error(`未被引用的文献：${unused.join(', ')}`);
-  const list = Object.entries(citeNum).sort((a, b) => a[1] - b[1]).map(([k, nn]) => {
-    const r = REFS[k];
-    return `[${nn}] ${r.text}${r.doi ? ` DOI: ${r.doi}.` : ''}`;
-  });
-  const half = Math.ceil(list.length / 2);
-  [list.slice(0, half), list.slice(half)].forEach((chunk, i) => {
-    const s = addSlide('CONTENT', i === 0 ? '参考文献' : '参考文献（续）', '参考文献');
-    s.addText(chunk.map((t, j) => ({
-      text: t, options: { fontSize: 11, color: K.ink, paraSpaceAfter: 5, breakLine: j < chunk.length - 1 },
-    })), { x: M, y: 1.15, w: CW, h: 5.85, valign: 'top', margin: 0, isTextBox: true, lineSpacingMultiple: 1.1 });
-  });
-}
-
 // ───────────────────────── 写出并写入主题 ─────────────────────────
 // pptxgenjs 只写主题的西文字体和 Office 默认配色：这里补上方案配色，并把中文（ea / Hans）字体设为微软雅黑
 async function finish() {
+  // 引用过文献的页，在备注里列出完整条目
+  for (const [slide, keys] of slideCites) {
+    const lines = [...keys].sort((a, b) => citeNum[a] - citeNum[b])
+      .map((k) => `[${citeNum[k]}] ${REFS[k].text}${REFS[k].doi ? ` DOI: ${REFS[k].doi}.` : ''}`);
+    slide.addNotes(`参考文献\n${lines.join('\n')}`);
+  }
   await pres.writeFile({ fileName: OUT });
   const JSZip = require(require.resolve('jszip', { paths: [require.resolve('pptxgenjs')] }));
   const zip = await JSZip.loadAsync(fs.readFileSync(OUT));
