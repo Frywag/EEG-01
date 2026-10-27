@@ -1,26 +1,28 @@
 # EEG-01 脑机接口辅助沟通产品
 
-## 方案文档
+## 方案汇报 PPT
 
 | 文件 | 说明 |
 | --- | --- |
-| `docs/脑机接口五期产品方案.html` | 方案网页版，单文件，浏览器直接打开；跟随系统明暗主题 |
-| `docs/脑机接口五期产品方案.docx` | Word 版，内容与网页版一致，流程图与界面稿为高清图片 |
+| `docs/脑机接口五期方案.pptx` | 五期方案汇报稿（18 页）：设计思路、五期语料、第一至五期识别与确认流程、“无法确定”判定、确认模式、床旁显示屏、研发路线、评估与风险、参考文献 |
+
+流程图、路线图等均为 PowerPoint 原生形状，可直接在 PowerPoint 中修改；床旁显示屏为界面设计稿图片。
+
+此前的网页版和 Word 版（`docs/脑机接口五期产品方案.html` / `.docx`）不再随 PPT 更新，内容以 PPT 为准。
 
 ## 修改与重新生成
 
-两份文档由同一份内容源生成，修改内容时只改 `docs/src/` 下的源文件：
+修改内容时只改 `docs/src/` 下的源文件：
 
-- `content.js`：正文、表格、语料、参考文献（`REFS`，正文用 `[@key]` 引用，编号按首次出现顺序自动生成）
-- `figures.js`：全部流程图（SVG）
-- `screens.js`：界面设计稿（床旁显示屏、照护端 App、护士站看板，HTML/CSS 绘制）
+- `build-pptx.js`：PPT 各页内容与版式（五期流程图按期自动生成，变化处标绿）
+- `content.js`：五期语料与紧急等级（`PHASES`）、参考文献（`REFS`；正文用 `[@key]` 引用，编号按首次出现顺序自动生成）
+- `screens.js`：界面设计稿（床旁显示屏等，HTML/CSS 绘制）
 - `theme.js`：配色与字体
 
 ```bash
 cd docs/src
-node render-figures.js   # 流程图与界面稿 → build/*.png（Word 用）
-node build-html.js       # 生成 HTML
-node build-docx.js       # 生成 Word
+node render-figures.js   # 界面稿 → build/*.png
+node build-pptx.js       # 生成 PPT
 ```
 
-依赖：Node.js 18+、`docx`（npm）、`playwright`（含 Chromium）。
+依赖：Node.js 18+、`pptxgenjs`（npm）、`playwright`（含 Chromium）。旧版网页与 Word 仍可用 `node build-html.js`、`node build-docx.js`（需 `docx`）生成。
