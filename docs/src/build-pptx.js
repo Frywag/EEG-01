@@ -1,38 +1,32 @@
 'use strict';
-// 生成汇报用 PPT：先用系统架构图给出产品全貌，再按期介绍（每期都是能独立使用的产品）：
-// 产品架构、硬件需求、使用流程、算法原理、开发流程。
-// 图形全部用原生形状绘制，可在 PowerPoint 中直接修改。
-// 依赖：先运行 render-figures.js（生成 build/icon-*.png 图标）。
+// 生成产品方案 PPT：硬件系统（组成、采集头环、放大器、PC 端与照护按键）→ 运行机制 → 功能 → 版本规划。
+// 产品图由 render-product.js 用三维模型渲染（build/product-*.png，标注点位置在 build/product.json）；
+// 其余图形用原生形状绘制，可在 PowerPoint 中直接修改。
+// 依赖：先运行 render-figures.js（图标）和 render-product.js（产品图）。
 const fs = require('fs');
 const path = require('path');
 const pptxgen = require('pptxgenjs');
 
 const OUT = path.join(__dirname, '..', '脑机接口产品方案.pptx');
 const BUILD = path.join(__dirname, 'build');
+const ART = JSON.parse(fs.readFileSync(path.join(BUILD, 'product.json'), 'utf8'));
 
 const DECK = {
   title: '脑机接口辅助沟通产品方案',
-  subtitle: 'EEG + 言语想象 · 产品组成、功能模块与分期规划',
+  subtitle: '硬件系统 · 运行机制 · 功能 · 版本规划',
+  tagline: 'EEG + 言语想象',
   date: '2026 年 10 月 29 日',
 };
 
 // 第一期需求语句：按“基本、优先”排序，取前 4–6 条
-const NEEDS = [
-  ['我身体不舒服', '关系到安全，各种不适都从这里报'],
-  ['我想上厕所', '生理需求，等不了'],
-  ['我渴了', '生理需求'],
-  ['我饿了', '生理需求'],
-  ['我要坐起来', '体位与舒适'],
-  ['我要吃药', '用药'],
-  ['我累了', '休息'],
-  ['我困了', '休息'],
-];
+const NEEDS = ['我身体不舒服', '我想上厕所', '我渴了', '我饿了', '我要坐起来', '我要吃药', '我累了', '我困了'];
 
 // 配色取自 theme.js（浅色），十六进制不带 #
 const K = {
   ink: '16202B', muted: '566475', line: 'D5DCE4', strong: '94A3B4', edge: '5B6979', white: 'FFFFFF',
   surface2: 'ECF0F4', accent: '1D58A6', accentSoft: 'E1EAF7', warn: '98600E', warnSoft: 'F7ECD8',
   new: '0A7A60', newSoft: 'DEF2EA', crit: 'B3302A', dark: '16202B', darkPanel: '1E2A38', darkAccent: '7DA9EE',
+  ok: '18B07A', screen: 'F3F5F8',
 };
 const FONT = 'Microsoft YaHei';
 const THEME = {
@@ -58,8 +52,8 @@ pres.defineSlideMaster({
   title: 'COVER',
   background: { color: K.dark },
   objects: [
-    { placeholder: { options: { name: 'title', type: 'title', x: 0.9, y: 2.75, w: 8.4, h: 1.0, fontSize: 40, bold: true, color: K.white, align: 'left', valign: 'middle', margin: 0 }, text: '' } },
-    { placeholder: { options: { name: 'subtitle', type: 'body', x: 0.9, y: 3.8, w: 8.4, h: 0.55, fontSize: 20, color: 'C9D3DE', align: 'left', valign: 'middle', margin: 0 }, text: '' } },
+    { placeholder: { options: { name: 'title', type: 'title', x: 0.9, y: 2.75, w: 7.0, h: 1.0, fontSize: 40, bold: true, color: K.white, align: 'left', valign: 'middle', margin: 0 }, text: '' } },
+    { placeholder: { options: { name: 'subtitle', type: 'body', x: 0.9, y: 3.8, w: 7.0, h: 0.55, fontSize: 20, color: 'C9D3DE', align: 'left', valign: 'middle', margin: 0 }, text: '' } },
   ],
 });
 pres.defineSlideMaster({
@@ -129,10 +123,8 @@ const STYLE = {
   accent: { fill: K.accentSoft, line: K.accent, lw: 1.5 },
   note: { fill: K.surface2, line: K.line, lw: 1 },
   solid: { fill: K.accent, line: K.accent, lw: 1, ink: K.white, sub: 'D6E2F3' },
-  // 运行流程里按“谁来做”区分颜色
-  care: { fill: K.warnSoft, line: K.warn, lw: 1.25 },
-  user: { fill: K.newSoft, line: K.new, lw: 1.25 },
-  host: { fill: K.accentSoft, line: K.accent, lw: 1.25 },
+  care: { fill: K.warnSoft, line: K.warn, lw: 1.25 }, // 照护者操作
+  user: { fill: K.newSoft, line: K.new, lw: 1.25 }, // 新增或变化
 };
 
 // lines：字符串（主文字）或 {t, sub:true, color, bold, size}
@@ -177,6 +169,15 @@ function arrow(slide, pts, o = {}) {
   }
 }
 
+// 任意方向的直线（标注引线）
+function seg(slide, [x1, y1], [x2, y2], o = {}) {
+  slide.addShape(pres.shapes.LINE, {
+    x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
+    flipV: (x2 - x1) * (y2 - y1) < 0,
+    line: { color: o.color || K.edge, width: o.width || 0.75 },
+  });
+}
+
 // 连线旁的小字标签；bg 为真时带白底，压在线上也能看清
 function tag(slide, str, x, y, o = {}) {
   const size = o.size || 10.5;
@@ -205,10 +206,6 @@ function rect(slide, x, y, w, h, o = {}) {
   });
 }
 
-function hline(slide, x, y, w, o = {}) {
-  slide.addShape(pres.shapes.LINE, { x, y, w, h: 0, line: { color: o.color || K.line, width: o.width || 0.75, dashType: o.dash || 'solid' } });
-}
-
 function chip(slide, label, x, y, o = {}) {
   const [fg, bg] = o.colors;
   const size = o.size || 10.5;
@@ -216,98 +213,87 @@ function chip(slide, label, x, y, o = {}) {
   const h = o.h || 0.28;
   slide.addText(label, {
     shape: pres.shapes.ROUNDED_RECTANGLE, x, y, w, h, rectRadius: h / 2, fill: { color: bg },
-    line: { color: bg, width: 0.5 }, fontSize: size, bold: true, color: fg, align: 'center', valign: 'middle', margin: 0,
+    line: { color: o.line || bg, width: 0.75 }, fontSize: size, bold: true, color: fg, align: 'center', valign: 'middle', margin: 0,
   });
   return w;
 }
 
-// 圆形底色上的图标（图标由 render-figures.js 渲染为 build/icon-<名称>-<色调>.png）
-function iconDisc(slide, name, x, y, d, tone = 'accent', bg = K.accentSoft) {
-  slide.addShape(pres.shapes.OVAL, { x, y, w: d, h: d, fill: { color: bg }, line: { color: bg, width: 0.5 } });
-  const s = d * 0.56;
-  slide.addImage({ path: path.join(BUILD, `icon-${name}-${tone}.png`), x: x + (d - s) / 2, y: y + (d - s) / 2, w: s, h: s, altText: '' });
+// 图标（由 render-figures.js 渲染为 build/icon-<名称>-<色调>.png）
+function icon(slide, name, x, y, s, tone = 'accent') {
+  slide.addImage({ path: path.join(BUILD, `icon-${name}-${tone}.png`), x, y, w: s, h: s, altText: '' });
 }
 
-// ───────────────────────── 系统架构图（全貌与各期共用） ─────────────────────────
-// 按使用顺序画：使用前校准 → 使用者佩戴设备 → 原始脑电进入解码模块（信号层 → 特征层 → 解码层）→ 输出；
-// 照护者通过交互层按键触发解码。phase 为 0 时画全貌，模块按上线期着色。
-const A = {
-  bigX: 3.6, bigW: 6.6, bigY: 2.3, bigH: 2.35, layY: 2.78, layH: 1.72,
-  calY: 1.2, calH: 0.68, keyY: 4.95, keyH: 0.6, outX: 10.65,
-};
-A.L = [[A.bigX + 0.175, 1.95], [A.bigX + 0.175 + 1.95 + 0.3, 1.7], [A.bigX + 0.175 + 1.95 + 0.3 + 1.7 + 0.3, 2.0]];
-A.midY = A.layY + A.layH / 2;
+// 示意波形：f(t) 取值约在 [-1, 1]，t ∈ [0, 1]
+function trace(slide, x, y, w, h, f, o = {}) {
+  const n = o.n || 160, pts = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n;
+    pts.push({ x: +(t * w).toFixed(3), y: +Math.max(0, Math.min(h, h / 2 - (f(t) * h) / 2)).toFixed(3) });
+  }
+  slide.addShape(pres.shapes.CUSTOM_GEOMETRY, { x, y, w, h, points: pts, line: { color: o.color || K.accent, width: o.width || 1 }, fill: { type: 'none' } });
+}
+const wave = (t, a = 1) => a * (0.45 * Math.sin(t * 61) + 0.3 * Math.sin(t * 137 + 1) + 0.2 * Math.sin(t * 23 + 2));
 
-function archDiagram(s, phase) {
-  const overview = phase === 0;
-  const shown = (p) => overview || p <= phase;
-  // 新增模块：全貌里第二期的模块用绿色，各期页里本期新增的用绿色
-  const fresh = (p) => (overview ? p === 2 : p === phase && phase > 1);
-  const chipBox = (x, y, w, t, isNew) =>
-    box(s, x, y, w, 0.36, [{ t, size: 11.5, bold: false, color: isNew ? K.new : K.ink }], { kind: isNew ? 'user' : 'plain', margin: 2 });
+// ───────────────────────── 产品图与标注 ─────────────────────────
+// 放置渲染图（给 w 或 h 之一），返回图框和把标注点换算到页面坐标的 at()
+function art(slide, name, x, y, o) {
+  const { w: pw, h: ph, anchors } = ART[name];
+  const w = o.w ?? (o.h * pw) / ph, h = o.h ?? (o.w * ph) / pw;
+  slide.addImage({ path: path.join(BUILD, `product-${name}.png`), x, y, w, h, altText: o.alt || '' });
+  return {
+    x, y, w, h,
+    at(k) {
+      const a = anchors[k];
+      if (!a) throw new Error(`${name} 没有标注点 ${k}`);
+      return [x + a[0] * w, y + a[1] * h];
+    },
+  };
+}
 
-  // 使用前：校准
-  tag(s, '使用前', M, A.calY + A.calH / 2, { align: 'left', size: 12, bold: true, color: K.accent });
-  rect(s, A.bigX, A.calY, A.bigW, A.calH, { fill: K.accentSoft, r: 0.1, name: '使用前校准' });
-  text(s, '使用前校准', A.bigX + 0.2, A.calY, 1.5, A.calH, { size: 13.5, bold: true, valign: 'middle' });
-  const calStep = phase >= 2 || overview ? '按提示依次想各类语句，并记录静息状态' : '按提示依次想各类语句，每类若干次';
-  box(s, A.bigX + 1.75, A.calY + 0.14, 3.0, 0.4, [{ t: calStep, size: 11, bold: false, color: fresh(2) && phase === 2 ? K.new : K.ink }],
-    { kind: phase === 2 ? 'user' : 'plain', margin: 2 });
-  arrow(s, [[A.bigX + 4.75, A.calY + A.calH / 2], [A.bigX + 5.05, A.calY + A.calH / 2]]);
-  box(s, A.bigX + 5.05, A.calY + 0.14, 1.4, 0.4, [{ t: '训练个人模型', size: 11 }], { margin: 2 });
-  const [dx, dw] = A.L[2];
-  const modelX = dx + dw / 2;
-  arrow(s, [[modelX, A.calY + A.calH], [modelX, A.layY]], { color: K.accent });
-  tag(s, '个人模型', modelX + 0.08, (A.calY + A.calH + A.bigY) / 2, { align: 'left', color: K.accent, bold: true });
+// 引线起点的小圆点
+function dot(slide, [x, y]) {
+  const d = 0.075;
+  slide.addShape(pres.shapes.OVAL, { x: x - d / 2, y: y - d / 2, w: d, h: d, fill: { color: K.ink }, line: { color: K.white, width: 0.75 } });
+}
 
-  // 使用中：使用者 → 采集设备 → 解码模块 → 输出
-  tag(s, '使用中', M, A.bigY + 0.2, { align: 'left', size: 12, bold: true, color: K.accent });
-  iconDisc(s, 'user-round', 0.6, A.midY - 0.42, 0.85, 'accent', K.accentSoft);
-  text(s, '使用者', 0.45, A.midY + 0.5, 1.15, 0.3, { size: 12, bold: true, align: 'center', valign: 'middle' });
-  box(s, 1.72, A.midY - 0.5, 1.08, 1.0, [{ t: '脑电采集', size: 12 }, { t: '设备', size: 12 }]);
-  arrow(s, [[1.45, A.midY], [1.72, A.midY]]);
-  arrow(s, [[2.8, A.midY], [A.bigX, A.midY]], { color: K.accent, width: 1.75 });
-  tag(s, '原始脑电', 3.2, A.midY - 0.2, { color: K.accent, bold: true, size: 10.5 });
-
-  rect(s, A.bigX, A.bigY, A.bigW, A.bigH, { fill: K.white, line: K.accent, lw: 1.5, r: 0.12, name: '解码模块' });
-  text(s, '解码模块（运行在主机上）', A.bigX + 0.2, A.bigY + 0.08, 4, 0.36, { size: 13, bold: true, color: K.accent, valign: 'middle' });
-  const layers = [
-    ['信号层', [['数据接收', 1], ['信号检查', 1], ['预处理', 1]]],
-    ['特征层', [['特征提取', 1]]],
-    ['解码层', [['是 / 否模型', 1], [phase >= 2 ? `需求模型（+第${phase === 2 ? '二' : '三'}批）` : '需求模型', phase >= 2 ? phase : 1], ['任务态检测', 2]]],
-  ];
-  layers.forEach(([name, mods], i) => {
-    const [x, w] = A.L[i];
-    rect(s, x, A.layY, w, A.layH, { fill: K.surface2, r: 0.08, name });
-    text(s, name, x, A.layY + 0.06, w, 0.32, { size: 12.5, bold: true, align: 'center', valign: 'middle' });
-    mods.filter(([, p]) => shown(p)).forEach(([t, p], j) => chipBox(x + 0.12, A.layY + 0.45 + j * 0.42, w - 0.24, t, fresh(p)));
-    if (i < 2) arrow(s, [[x + w, A.midY], [A.L[i + 1][0], A.midY]]);
+// 标注：从部件上的点引线到文字端点 end；side 为 'left' 时文字在端点左侧，'above' 时在端点上方，否则在右侧
+// lines 同 box()；from 可以是一个点或几个点（同一标注指向几处）
+function callout(slide, from, end, lines, o = {}) {
+  const pts = Array.isArray(from[0]) ? from : [from];
+  pts.forEach((p) => {
+    seg(slide, p, end);
+    dot(slide, p);
   });
-  const [fx, fw] = A.L[1];
-  text(s, ['时域 · 频域 · 时频', '空域 · 电极间连接'], fx + 0.1, A.layY + 0.9, fw - 0.2, 0.7, { size: 10.5, color: K.muted, align: 'center', gap: 2 });
-
-  // 输出
-  arrow(s, [[A.bigX + A.bigW, A.midY], [A.outX, A.midY]], { color: K.accent, width: 1.75 });
-  const ow = SW - M - A.outX;
-  rect(s, A.outX, A.bigY, ow, A.bigH, { fill: K.surface2, r: 0.12, name: '输出' });
-  text(s, '输出', A.outX, A.bigY + 0.12, ow, 0.36, { size: 13, bold: true, align: 'center', valign: 'middle' });
-  ['屏幕显示', '语音播报', '使用记录'].forEach((t, j) => chipBox(A.outX + 0.2, A.layY + 0.45 + j * 0.42, ow - 0.4, t, false));
-
-  // 照护者 → 交互层 → 触发解码
-  const kx = dx, kw = dw;
-  box(s, kx, A.keyY, kw, A.keyH, [{ t: '交互层', size: 12 }, { t: '按键：回答 / 说需求', sub: true, size: 10.5 }], { kind: 'care' });
-  arrow(s, [[kx + kw / 2, A.keyY], [kx + kw / 2, A.layY + A.layH]], { color: K.warn });
-  tag(s, '触发', kx + kw / 2 + 0.08, (A.keyY + A.layY + A.layH) / 2 + 0.04, { align: 'left', color: K.warn, bold: true });
-  iconDisc(s, 'user-round', kx - 1.05, A.keyY, 0.6, 'muted', K.warnSoft);
-  tag(s, '照护者', kx - 1.15, A.keyY + 0.3, { align: 'right', size: 12, bold: true, color: K.ink });
-  arrow(s, [[kx - 0.45, A.keyY + A.keyH / 2], [kx, A.keyY + A.keyH / 2]], { color: K.warn });
+  const w = o.w || 1.8, h = o.h || 0.5;
+  const left = o.side === 'left' ? end[0] - 0.06 - w : o.side === 'above' ? end[0] : end[0] + 0.06;
+  const top = o.side === 'above' ? end[1] - 0.04 - h : end[1] - h / 2;
+  slide.addText(lineRuns(lines, { ink: K.ink }, { size: o.size || 12, subSize: o.subSize || 10 }), {
+    x: left, y: top, w, h, margin: 0, align: o.side === 'left' ? 'right' : 'left', valign: o.side === 'above' ? 'bottom' : 'middle',
+    isTextBox: true, lineSpacingMultiple: 1.05,
+  });
 }
 
-// 底部横条：标题在左，内容在右
-function strip(s, title, y = 5.85, h = 1.1) {
-  rect(s, M, y, CW, h, { fill: K.surface2, r: 0.1 });
-  text(s, title, M + 0.2, y, 1.4, h, { size: 13, bold: true, valign: 'middle' });
-  return { x: M + 1.65, y, h };
+// 表格：只画横线；cells 为字符串或 [字符串, 单元格选项]
+const RULE = { type: 'solid', pt: 0.75, color: K.line };
+const NONE = { type: 'none' };
+function table(slide, rows, x, y, w, colW, o = {}) {
+  const size = o.size || 11.5;
+  const cell = (c) => {
+    const [t, opt = {}] = Array.isArray(c) ? c : [c];
+    return { text: t, options: { fontFace: FONT, fontSize: size, color: K.ink, valign: 'middle', margin: [0.04, 0.08, 0.04, 0.08], border: [NONE, NONE, RULE, NONE], ...opt } };
+  };
+  slide.addTable(rows.map((r) => r.map(cell)), { x, y, w, colW, rowH: o.rowH || 0.42, autoPage: false });
+}
+const HEAD = { bold: true, color: K.muted, fill: { color: K.surface2 } };
+
+// 参数表：rows 为 [项目, 要求] 或 {group: '分组名'}
+function specTable(slide, rows, x, y, w, o = {}) {
+  const data = [[['项目', HEAD], ['我们至少需要', HEAD]]];
+  rows.forEach((r) => {
+    if (r.group) data.push([[r.group, { colspan: 2, bold: true, color: K.accent, fontSize: (o.size || 11.5) + 1 }]]);
+    else data.push([[r[0], { bold: true }], r[1]]);
+  });
+  table(slide, data, x, y, w, [1.3, w - 1.3], o);
 }
 
 // ───────────────────────── 1 封面 ─────────────────────────
@@ -316,437 +302,443 @@ function strip(s, title, y = 5.85, h = 1.1) {
   s.addText(DECK.date, { x: 0.9, y: 2.15, w: 6, h: 0.4, fontSize: 14, color: K.darkAccent, bold: true, margin: 0, isTextBox: true });
   s.addText(DECK.title, { placeholder: 'title' });
   s.addText(DECK.subtitle, { placeholder: 'subtitle' });
-  iconDisc(s, 'brain', 9.75, 2.0, 2.6, 'ondark', K.darkPanel);
+  s.addText(DECK.tagline, { x: 0.9, y: 4.45, w: 6, h: 0.4, fontSize: 14, color: K.strong, margin: 0, isTextBox: true });
+  art(s, 'system', 7.75, 1.55, { w: 5.25 });
 }
 
-// ───────────────────────── 2 产品全貌 ─────────────────────────
+// ───────────────────────── 2 硬件系统 · 组成与连接 ─────────────────────────
 {
-  const s = addSlide('产品全貌');
-  archDiagram(s, 0);
-  // 图例
-  let lx = SW - M;
-  [['第二期新增', 'user'], ['第一期', 'plain']].forEach(([t, k]) => {
-    const tw = textWidth(t, 11) + 0.05;
-    lx -= tw;
-    text(s, t, lx, 0.5, tw, 0.3, { size: 11, color: K.muted, valign: 'middle' });
-    lx -= 0.32;
-    rect(s, lx, 0.56, 0.24, 0.18, { fill: STYLE[k].fill, line: STYLE[k].line, lw: 1 });
-    lx -= 0.3;
-  });
-  // 分期路线
-  const { x, y, h } = strip(s, '分期路线');
-  const items = [
-    ['第一期 · 原型机', '按键触发：是 / 否应答（1a）、需求表达（1b）'],
-    ['第二期', '自由表达：任务态检测自动触发；第二批语料'],
-    ['第三期', '第三批语料'],
-  ];
-  const ws = [4.35, 3.9, 1.85], g = 0.25;
-  let cx = x;
-  items.forEach(([t, d], i) => {
-    rect(s, cx, y + 0.15, ws[i], h - 0.3, { fill: K.white, r: 0.08 });
-    text(s, [[t, { bold: true, size: 12.5, color: K.accent }], [d, { size: 11.5 }]], cx + 0.15, y + 0.15, ws[i] - 0.25, h - 0.3, { gap: 2, valign: 'middle' });
-    if (i < items.length - 1) arrow(s, [[cx + ws[i], y + h / 2], [cx + ws[i] + g, y + h / 2]]);
-    cx += ws[i] + g;
-  });
-}
-
-// ───────────────────────── 3 第一期 · 产品架构 ─────────────────────────
-{
-  const s = addSlide('第一期 · 产品架构');
-  archDiagram(s, 1);
-  const { x, y, h } = strip(s, '本期语料');
-  text(s, '应答语句：是 / 否　　需求语句：按优先级取前 4–6 条', x, y + 0.08, 8, 0.4, { size: 12.5, bold: true, valign: 'middle' });
-  let cx = x;
-  NEEDS.forEach(([t], i) => {
-    const label = `${'①②③④⑤⑥⑦⑧'[i]} ${t}`;
-    const colors = i < 4 ? [K.white, K.accent] : i < 6 ? [K.accent, K.accentSoft] : [K.muted, K.white];
-    cx += chip(s, label, cx, y + 0.56, { colors, size: 11, h: 0.34 }) + 0.1;
-  });
-}
-
-// ───────────────────────── 4 第一期 · 硬件需求 ─────────────────────────
-{
-  const s = addSlide('第一期 · 硬件需求');
-  text(s, '第一期需要一套脑电采集设备和一台带屏幕的主机，以下为两者的最低要求，后续各期沿用。',
-    M, 1.05, CW, 0.4, { size: 14 });
-  const top = 1.75, ch = 4.95, cw = 5.6, gap = CW - 2 * cw;
-  const card = (x, icon, title, who, items) => {
-    rect(s, x, top, cw, ch, { fill: K.surface2, r: 0.12, name: title });
-    iconDisc(s, icon, x + 0.3, top + 0.28, 0.8, 'accent', K.white);
-    text(s, title, x + 1.3, top + 0.28, cw - 1.5, 0.45, { size: 19, bold: true, valign: 'middle' });
-    text(s, who, x + 1.3, top + 0.72, cw - 1.5, 0.32, { size: 12, color: K.muted, valign: 'middle' });
-    text(s, '至少需要：', x + 0.32, top + 1.3, 2, 0.32, { size: 13, bold: true, color: K.accent, valign: 'middle' });
-    text(s, items, x + 0.32, top + 1.72, cw - 0.6, ch - 1.85, { size: 14, gap: 9, bullet: true, lh: 1.2 });
-  };
-  card(M, 'brain', '脑电采集设备', '使用者佩戴', [
-    '稳定采集头皮脑电，电极位置能覆盖解码需要的脑区',
-    '**实时输出原始脑电数据，开放数据接口**，不能只给处理后的指标',
-    '能反馈每个电极的接触状态',
-    '轻便舒适，适合卧床长时间佩戴，戴起来简单',
-    '与主机之间传输稳定、延迟低，续航够连续使用',
-  ]);
-  const bx = M + cw + gap;
-  card(bx, 'tablet', '主机（含屏幕）', '放在床旁，照护者操作', [
-    '实时接收采集设备的数据',
-    '算力够实时运行解码模型，几秒内出结果',
-    '屏幕能清楚显示识别结果和需求清单',
-    '扬声器能语音播报',
-    '照护者能方便地按键操作（实体键或触屏均可）',
-    '能安装运行我们开发的软件，能存储使用记录和脑电数据',
-  ]);
-  const ay = top + ch / 2;
-  arrow(s, [[M + cw, ay], [bx, ay]], { color: K.accent, width: 1.75 });
-  tag(s, '原始脑电', M + cw + gap / 2, ay - 0.22, { size: 11, color: K.accent, bold: true });
-  tag(s, '实时传输', M + cw + gap / 2, ay + 0.22);
-}
-
-// ───────────────────────── 5 第一期 · 使用流程 ─────────────────────────
-// 按“谁来做”区分颜色的流程行；返回列坐标函数，供各期使用流程页共用
-function actorLegend(s) {
-  let lx = SW - M;
-  [['主机', 'host'], ['使用者', 'user'], ['照护者', 'care']].forEach(([t, k]) => {
-    const tw = textWidth(t, 11.5) + 0.05;
-    lx -= tw;
-    text(s, t, lx, 0.5, tw, 0.3, { size: 11.5, color: K.muted, valign: 'middle' });
-    lx -= 0.32;
-    rect(s, lx, 0.56, 0.24, 0.18, { fill: STYLE[k].fill, line: STYLE[k].line, lw: 1 });
-    lx -= 0.3;
-  });
-}
-const FLOW = { cx0: 1.75, g: 0.3 };
-FLOW.w = (SW - M - FLOW.cx0 - 5 * FLOW.g) / 6;
-FLOW.X = (i) => FLOW.cx0 + i * (FLOW.w + FLOW.g);
-function flowRow(s, label, y, h, steps) {
-  const { X, w } = FLOW;
-  text(s, label, M, y, FLOW.cx0 - M - 0.1, h, { size: 13, bold: true, valign: 'middle' });
-  steps.forEach(([col, kind, lines, span = 1], j) => {
-    const bw = span * w + (span - 1) * FLOW.g;
-    box(s, X(col), y, bw, h, lines, { kind, size: 12.5, subSize: 10.5, pill: kind === 'solid' });
-    if (j < steps.length - 1) arrow(s, [[X(col) + bw, y + h / 2], [X(steps[j + 1][0]), y + h / 2]]);
-  });
-}
-
-{
-  const s = addSlide('第一期 · 使用流程');
-  actorLegend(s);
-  const { X, w } = FLOW;
-  flowRow(s, '使用前', 1.2, 0.65, [
-    [0, 'care', ['佩戴采集设备']],
-    [1, 'host', ['信号检查']],
-    [2, 'user', ['使用前校准', { t: '按提示想几遍', sub: true }]],
-    [3, 'solid', ['开始使用']],
-  ]);
-  const y1 = 2.45, h = 0.9;
-  flowRow(s, '1a 应答', y1, h, [
-    [0, 'care', ['照护者提问']],
-    [1, 'care', ['按“回答”键']],
-    [2, 'host', ['提示音']],
-    [3, 'user', ['想“是”或“否”', { t: '约 3 秒', sub: true }]],
-    [4, 'host', ['是 / 否识别']],
-    [5, 'host', ['显示并播报结果']],
-  ]);
-  const yl = y1 + h + 0.42;
-  arrow(s, [[X(4) + w / 2, y1 + h], [X(4) + w / 2, yl], [X(1) + w / 2, yl], [X(1) + w / 2, y1 + h]]);
-  tag(s, '判不出：提示再问一次', (X(1) + X(4) + w) / 2, yl, { bg: true, size: 11 });
-  const y2 = 4.55;
-  flowRow(s, '1b 需求表达', y2, h, [
-    [1, 'care', ['按“说需求”键']],
-    [2, 'host', ['提示音']],
-    [3, 'user', ['想一条需求', { t: '约 3 秒', sub: true }]],
-    [4, 'host', ['需求识别']],
-    [5, 'host', ['显示并播报该需求']],
-  ]);
-  const yb = 6.05;
-  arrow(s, [[X(4) + w / 2, y2 + h], [X(4) + w / 2, yb]]);
-  tag(s, '判不出', X(4) + w / 2 + 0.08, (y2 + h + yb) / 2, { align: 'left' });
-  box(s, X(3), yb, 2 * w + FLOW.g, 0.7, ['转为逐条问是 / 否', { t: '照护者按清单逐条问，按 1a 的方式回答', sub: true }], { kind: 'care', size: 12.5 });
-}
-
-// ───────────────────────── 6 第一期 · 模型训练与识别流程 ─────────────────────────
-{
-  const s = addSlide('第一期 · 模型训练与识别流程');
-  const cx0 = 1.6, g = 0.3, w = (SW - M - cx0 - 5 * g) / 6;
-  const X = (i) => cx0 + i * (w + g);
-  const yA = 1.3, yB = 3.1, h = 0.95;
-  text(s, '使用前\n（训练）', M, yA, cx0 - M - 0.1, h, { size: 13, bold: true, valign: 'middle', color: K.accent });
-  text(s, '使用中\n（识别）', M, yB, cx0 - M - 0.1, h, { size: 13, bold: true, valign: 'middle', color: K.accent });
-  box(s, X(0), yA, w, h, ['按提示想各类语句', { t: '每类若干次，带标签', sub: true }], { kind: 'user' });
-  box(s, X(0), yB, w, h, ['按键后截取', { t: '几秒脑电', sub: false, size: 12.5 }], { kind: 'care' });
-  // 预处理、特征提取两条路径共用
-  box(s, X(1), yA, w, yB + h - yA, ['预处理'], { size: 14 });
-  box(s, X(2), yA, w, yB + h - yA, ['特征提取'], { size: 14 });
-  [yA, yB].forEach((y) => {
-    arrow(s, [[X(0) + w, y + h / 2], [X(1), y + h / 2]]);
-    arrow(s, [[X(1) + w, y + h / 2], [X(2), y + h / 2]]);
-    arrow(s, [[X(2) + w, y + h / 2], [X(3), y + h / 2]]);
-  });
-  box(s, X(3), yA, w, h, ['训练分类模型', { t: '学习每一类的特征规律', sub: true }], { kind: 'accent' });
-  box(s, X(3), yB, w, h, ['个人模型', { t: '算出各类的匹配得分', sub: true }], { kind: 'accent' });
-  arrow(s, [[X(3) + w / 2, yA + h], [X(3) + w / 2, yB]], { color: K.accent });
-  tag(s, '得到本人的个人模型', X(3) + w / 2 + 0.08, (yA + h + yB) / 2, { align: 'left', color: K.accent, bold: true });
-  box(s, X(4), yB, w, h, ['判定规则', { t: '最高分够高且明显领先', sub: true }], { kind: 'host' });
-  arrow(s, [[X(3) + w, yB + h / 2], [X(4), yB + h / 2]]);
-  box(s, X(5), yB, w, h * 0.42, [{ t: '输出结果', size: 12.5, color: K.white }], { kind: 'solid' });
-  box(s, X(5), yB + h * 0.58, w, h * 0.42, [{ t: '判不出', size: 12.5 }], { kind: 'note' });
-  arrow(s, [[X(4) + w, yB + h * 0.21], [X(5), yB + h * 0.21]]);
-  arrow(s, [[X(4) + w, yB + h * 0.79], [X(5), yB + h * 0.79]]);
-
-  // 各环节的常用方法
-  const my = 4.45, mh = 1.85;
-  text(s, '常用方法', M, my, cx0 - M - 0.1, 0.4, { size: 13, bold: true, valign: 'middle' });
-  hline(s, cx0, my - 0.12, X(5) + w - cx0);
+  const s = addSlide('硬件系统 · 组成与连接');
+  const img = art(s, 'system', 0.3, 1.05, { w: 7.95 });
   [
-    [1, '带通滤波、去除工频干扰、去除眼动和肌电伪迹'],
-    [2, '时域、频域、时频、空域及电极间连接等多类特征；也可由神经网络直接从数据中学习特征'],
-    [3, '传统方法：线性判别分析、支持向量机、黎曼几何分类等\n深度学习：卷积神经网络等'],
-    [4, '最高得分超过设定标准，且比第二名高出足够多，才输出；否则判不出'],
-  ].forEach(([i, t]) => {
-    rect(s, X(i), my, w, mh, { fill: K.surface2, r: 0.08 });
-    text(s, t.split('\n'), X(i) + 0.12, my + 0.12, w - 0.24, mh - 0.2, { size: 11.5, color: K.ink, gap: 6, lh: 1.2 });
+    ['1', img.at('headband'), [2.95, 1.2]],
+    ['2', img.at('amp'), [1.45, 6.55]],
+    ['3', img.at('laptop'), [4.25, 1.2]],
+    ['4', img.at('button'), [4.95, 6.75]],
+  ].forEach(([n, from, end]) => {
+    seg(s, from, end);
+    dot(s, from);
+    circle(s, end[0] - 0.18, end[1] - 0.18, 0.36, n, { size: 13 });
   });
+
+  // 右侧：部件清单
+  const lx = 8.55, lw = SW - M - lx;
+  [
+    ['采集头环', '戴在头上，电极贴合头皮，拾取脑电'],
+    ['放大器', '把微弱的脑电放大、转成数字信号，实时传给 PC 端'],
+    ['PC 端', '运行识别软件：显示结果、语音播报、保存记录'],
+    ['照护按键', '照护者按下，开始一次识别'],
+  ].forEach(([t, d], i) => {
+    const y = 1.15 + i * 0.86;
+    circle(s, lx, y + 0.02, 0.36, String(i + 1), { size: 13 });
+    text(s, t, lx + 0.5, y, lw - 0.5, 0.36, { size: 15, bold: true, valign: 'middle' });
+    text(s, d, lx + 0.5, y + 0.38, lw - 0.5, 0.42, { size: 11.5, color: K.muted });
+  });
+  // 连接与数据
+  text(s, '连接与数据', lx, 4.72, lw, 0.34, { size: 13, bold: true, valign: 'middle' });
+  const b = { bold: true };
+  table(s, [
+    [['连接', HEAD], ['方式', HEAD], ['传输内容', HEAD]],
+    [['头环 → 放大器', b], '屏蔽导线 + 插头', '各电极的信号'],
+    [['放大器 → PC 端', b], 'USB，或蓝牙 / Wi-Fi', '原始脑电，每个采样点带时间戳'],
+    [['按键 → PC 端', b], 'USB 或蓝牙', '按键时刻，与脑电对齐'],
+    [['PC 端 → 照护者', b], '屏幕、扬声器', '识别结果'],
+  ], lx, 5.1, lw, [1.28, 1.35, lw - 2.63], { size: 10.5, rowH: 0.36 });
 }
 
-// ───────────────────────── 7 第一期 · 判定原理 ─────────────────────────
+// ───────────────────────── 3 硬件系统 · 采集头环 ─────────────────────────
 {
-  const s = addSlide('第一期 · 判定原理');
-  // 左：是 / 否模型——特征空间里两类样本各成一团
-  const lx = M, lw = 5.75, top = 1.2, ph = 5.7;
-  rect(s, lx, top, lw, ph, { fill: K.surface2, r: 0.12, name: '是 / 否模型' });
-  text(s, '是 / 否模型', lx + 0.25, top + 0.15, 3, 0.4, { size: 16, bold: true, valign: 'middle' });
-  text(s, '特征空间（示意）', lx + 0.25, top + 0.55, 3, 0.3, { size: 11, color: K.muted, valign: 'middle' });
-  const px = lx + 0.35, py = top + 1.0, pw = lw - 0.7, phh = 3.35;
-  rect(s, px, py, pw, phh, { fill: K.white, r: 0.06 });
-  const dots = (cx, cy, color, seed) => {
-    const pts = [[-0.45, -0.2], [-0.2, 0.25], [0.1, -0.35], [0.3, 0.1], [-0.05, 0.05], [0.45, -0.15], [-0.35, 0.35], [0.2, 0.38], [-0.15, -0.45], [0.05, 0.25]];
-    pts.forEach(([dx, dy], i) => {
-      const d = 0.13;
-      s.addShape(pres.shapes.OVAL, { x: cx + dx * (1 + (seed + i) % 3 * 0.1) - d / 2, y: cy + dy - d / 2, w: d, h: d, fill: { color }, line: { color, width: 0.5 } });
-    });
-    s.addShape(pres.shapes.OVAL, { x: cx - 0.8, y: cy - 0.75, w: 1.6, h: 1.5, fill: { type: 'none' }, line: { color, width: 1, dashType: 'dash' } });
-  };
-  const yesC = [px + 1.35, py + 1.15], noC = [px + 3.6, py + 2.15];
-  dots(yesC[0], yesC[1], K.accent, 0);
-  dots(noC[0], noC[1], K.warn, 1);
-  tag(s, '“是”的样本', yesC[0], yesC[1] - 0.95, { color: K.accent, bold: true, size: 11.5 });
-  tag(s, '“否”的样本', noC[0], noC[1] + 0.95, { color: K.warn, bold: true, size: 11.5 });
-  // 新样本 A：靠近“是”；新样本 B：离两类都远
-  const a = [px + 2.35, py + 1.45], b = [px + 3.85, py + 0.5];
-  const star = (p, color) => s.addShape(pres.shapes.STAR_5_POINT || 'star5', { x: p[0] - 0.14, y: p[1] - 0.14, w: 0.28, h: 0.28, fill: { color }, line: { color: K.white, width: 0.75 } });
-  s.addShape(pres.shapes.LINE, { x: yesC[0], y: Math.min(yesC[1], a[1]), w: a[0] - yesC[0], h: Math.abs(a[1] - yesC[1]), line: { color: K.accent, width: 1, dashType: 'dash' } });
-  star(a, K.ink);
-  star(b, K.strong);
-  tag(s, '新样本 A', a[0] + 0.2, a[1] + 0.02, { align: 'left', bold: true, color: K.ink, size: 11 });
-  tag(s, '新样本 B', b[0] - 0.2, b[1], { align: 'right', bold: true, color: K.muted, size: 11 });
-  text(s, [
-    ['**A** 离“是”更近 → 判为“是”', {}],
-    ['**B** 离两类都远 → 判不出，提示再问一次', {}],
-  ], px, py + phh + 0.2, pw, 0.8, { size: 12.5, gap: 4 });
+  const s = addSlide('硬件系统 · 采集头环');
+  const img = art(s, 'headband', 0.3, 1.2, { w: 5.4 });
+  callout(s, img.at('arch'), [4.3, 1.35], ['顶部绑带', { t: '过头顶，压住中央区电极', sub: true }], { w: 1.75 });
+  callout(s, [img.at('pod_a0'), img.at('pod_r1.95')], [1.85, 2.05], ['电极', { t: '头带和绑带内侧', sub: true }], { side: 'left', w: 1.4 });
+  callout(s, img.at('dial'), [0.45, 3.55], ['调节旋钮', { t: '转动调松紧', sub: true }], { side: 'above', w: 1.1 });
+  callout(s, img.at('plug'), [0.75, 5.75], ['导线与插头', { t: '接放大器', sub: true }], { w: 1.4 });
+  callout(s, img.at('clip2'), [4.25, 6.15], ['耳夹电极', { t: '参考 / 接地，夹在耳垂', sub: true }], { w: 1.9 });
+  callout(s, img.at('ring_8'), [4.4, 5.15], ['头带', { t: '软质内衬，亲肤可清洁', sub: true }], { w: 1.65 });
 
-  // 右：需求模型——各条需求的匹配得分
-  const rx = lx + lw + 0.35, rw = SW - M - rx;
-  rect(s, rx, top, rw, ph, { fill: K.surface2, r: 0.12, name: '需求模型' });
-  text(s, '需求模型', rx + 0.25, top + 0.15, 3, 0.4, { size: 16, bold: true, valign: 'middle' });
-  text(s, '各条需求的匹配得分（示意）', rx + 0.25, top + 0.55, 4, 0.3, { size: 11, color: K.muted, valign: 'middle' });
-  const names = NEEDS.slice(0, 5).map(([t]) => t);
-  const cases = [
-    ['例一', [0.06, 0.08, 0.66, 0.12, 0.08], '“我渴了”得分最高且明显领先 → 输出“我渴了”', 2],
-    ['例二', [0.07, 0.06, 0.40, 0.37, 0.10], '“渴”“饿”得分接近 → 判不出，转为逐条问是 / 否', -1],
+  // 电极单元分解
+  const ex = 6.4;
+  text(s, '电极单元（分解）', ex - 0.1, 1.15, 2.5, 0.32, { size: 12, bold: true, valign: 'middle' });
+  const el = art(s, 'electrode', ex, 1.55, { w: 0.95 });
+  const small = { w: 1.15, size: 11, subSize: 9.5 };
+  callout(s, el.at('housing'), [7.5, 1.9], ['电极座', { t: '装在头带内侧', sub: true }], small);
+  callout(s, el.at('spring'), [7.5, 2.55], ['弹簧', { t: '保持贴合压力', sub: true }], small);
+  callout(s, el.at('pins'), [7.5, 3.2], ['多针电极', { t: '穿过头发贴合头皮', sub: true }], { ...small, h: 0.62 });
+
+  // 佩戴步骤
+  const py = 3.85, ph = 2.6, pw = 2.3;
+  rect(s, ex - 0.1, py, pw, ph, { fill: K.surface2, r: 0.1 });
+  text(s, '佩戴', ex + 0.1, py + 0.12, pw - 0.3, 0.32, { size: 12.5, bold: true, valign: 'middle' });
+  ['套上头带，转旋钮调紧', '把两个耳夹夹在耳垂', '看 PC 端的电极状态，全部接触良好即可开始'].forEach((t, i) => {
+    const y = py + 0.58 + i * 0.66;
+    circle(s, ex + 0.1, y + 0.02, 0.26, String(i + 1), { size: 10 });
+    text(s, t, ex + 0.48, y, pw - 0.68, 0.62, { size: 11, lh: 1.15 });
+  });
+
+  specTable(s, [
+    ['电极', '干电极或半干电极，不用导电膏'],
+    ['覆盖脑区', '额区、颞区和中央区（言语想象相关脑区）'],
+    ['接触检测', '每个电极的接触状态实时上传'],
+    ['参考 / 接地', '耳夹电极，夹在耳垂'],
+    ['尺寸', '可调，适配头围约 52–62 cm'],
+    ['重量', '≤ 300 g（不含放大器）'],
+    ['材料', '接触皮肤处亲肤，可清洁消毒'],
+    ['电极更换', '单个电极可拆换'],
+    ['连接放大器', '屏蔽导线，插头连接'],
+  ], 8.9, 1.2, SW - M - 8.9, { rowH: 0.5 });
+}
+
+// ───────────────────────── 4 硬件系统 · 放大器 ─────────────────────────
+{
+  const s = addSlide('硬件系统 · 放大器');
+  const img = art(s, 'amplifier', 2.05, 1.1, { h: 5.8 });
+  const L = img.x - 0.1, R = img.x + img.w + 0.05;
+  callout(s, img.at('leds'), [L, 1.95], ['上壳', { t: '电源、信号、无线指示灯', sub: true }], { side: 'left', w: 1.55 });
+  callout(s, img.at('afe'), [L, 3.2], ['前端芯片', { t: '放大 + 模数转换', sub: true }], { side: 'left', w: 1.55 });
+  callout(s, img.at('conn'), [L, 4.1], ['电极线插座', { t: '接头环导线', sub: true }], { side: 'left', w: 1.55 });
+  callout(s, [img.at('ports'), img.at('usb')], [L, 6.1], ['下壳', { t: '电极线插口、USB-C 口', sub: true }], { side: 'left', w: 1.55 });
+  callout(s, img.at('power'), [R, 2.55], ['电源键'], { w: 1.5 });
+  callout(s, img.at('mcu'), [R, 3.25], ['主控', { t: '打时间戳、打包数据', sub: true }], { w: 1.6 });
+  callout(s, img.at('radio'), [R, 3.95], ['无线模块', { t: '蓝牙 / Wi-Fi', sub: true }], { w: 1.6 });
+  callout(s, img.at('battery'), [R, 4.95], ['锂电池', { t: '可充电', sub: true }], { w: 1.6 });
+
+  specTable(s, [
+    ['采样率', '≥ 500 Hz'],
+    ['模数转换', '24 位'],
+    ['输入噪声', '≤ 1 µV（均方根）'],
+    ['共模抑制比', '≥ 100 dB'],
+    ['输入阻抗', '≥ 1 GΩ，适配干电极'],
+    ['通频带', '至少 0.5–100 Hz'],
+    ['时间戳', '每个采样点带时间戳，可接收按键事件'],
+    ['数据输出', '原始数据实时输出，开放数据接口'],
+    ['传输', 'USB，或蓝牙 / Wi-Fi；延迟 ≤ 100 ms'],
+    ['供电', '内置电池，连续工作 ≥ 8 小时'],
+    ['固件', '采集、打时间戳、接触检测、打包传输'],
+  ], 8.75, 1.2, SW - M - 8.75, { rowH: 0.45 });
+}
+
+// ───────────────────────── 5 硬件系统 · PC 端与照护按键 ─────────────────────────
+{
+  const s = addSlide('硬件系统 · PC 端与照护按键');
+  const lap = art(s, 'laptop', 0.3, 1.15, { w: 4.55 });
+  const btn = art(s, 'button', 0.4, 5.5, { w: 2.2 });
+  text(s, [
+    ['照护按键', { bold: true, size: 13 }],
+    ['**「回答」**：问完是 / 否问题后按', { size: 10.5 }],
+    ['**「说需求」**：要表达需求时按', { size: 10.5 }],
+  ], btn.x + btn.w + 0.12, 5.55, 2.4, 1.25, { gap: 3, valign: 'middle' });
+
+  // PC 端软件
+  const sx = 5.25, sw = 3.2;
+  text(s, 'PC 端软件', sx, 1.15, sw, 0.36, { size: 13, bold: true, valign: 'middle' });
+  [
+    ['数据接收', '接收脑电和按键事件，按时间戳对齐'],
+    ['信号处理', '滤波、去伪迹、检查电极接触'],
+    ['识别', '个人模型打分，按规则判定'],
+    ['显示与播报', '大字显示结果，语音播报'],
+    ['使用记录', '保存每次结果、时间和脑电数据'],
+    ['个人校准', '引导采集校准数据，训练个人模型'],
+  ].forEach(([t, d], i) => {
+    const y = 1.6 + i * 0.86;
+    rect(s, sx, y, sw, 0.74, { fill: i === 2 ? K.accentSoft : K.surface2, r: 0.08 });
+    text(s, t, sx + 0.15, y, 1.05, 0.74, { size: 12, bold: true, valign: 'middle', color: i === 2 ? K.accent : K.ink });
+    text(s, d, sx + 1.2, y, sw - 1.3, 0.74, { size: 10.5, color: K.muted, valign: 'middle' });
+  });
+
+  specTable(s, [
+    { group: 'PC 端' },
+    ['处理器', '4 核及以上'],
+    ['内存', '≥ 8 GB'],
+    ['存储', '≥ 256 GB，保存脑电数据与记录'],
+    ['屏幕', '≥ 13 英寸'],
+    ['声音', '内置或外接扬声器'],
+    ['接口', 'USB ≥ 2 个，支持蓝牙'],
+    ['识别耗时', '采集结束后 1 秒内出结果；本机运行，不依赖网络'],
+    { group: '照护按键' },
+    ['按键', '「回答」「说需求」两个键'],
+    ['反馈', '按下时指示灯亮，PC 端响提示音'],
+    ['连接', 'USB 或蓝牙'],
+    ['对时', '按键时刻与脑电对齐，误差 ≤ 20 ms'],
+  ], 8.75, 1.15, SW - M - 8.75, { rowH: 0.41, size: 11 });
+}
+
+// ───────────────────────── 6 运行机制 ─────────────────────────
+// 从脑电采集到结果输出：头环 + 放大器采集，PC 端截取、预处理、提取特征、打分、判定、输出；
+// 上方为触发（第一期按键，第二期起增加任务态检测），下方为使用前校准
+{
+  const s = addSlide('运行机制 · 从脑电采集到结果输出');
+  const g = 0.2, cw = (12.73 - 0.92 - 5 * g) / 7;
+  const X = (i) => (i === 0 ? 0.6 : 0.92 + cw + (i - 1) * (cw + g));
+  const cy = 2.38, ch = 2.62, vy = 2.78, vh = 0.92;
+  const zy = 1.98, zh = 3.15;
+  // 分区：头环 + 放大器 / PC 端
+  rect(s, 0.5, zy, cw + 0.2, zh, { fill: K.surface2, r: 0.1 });
+  rect(s, X(1) - 0.1, zy, 12.83 - X(1) + 0.1, zh, { fill: K.surface2, r: 0.1 });
+  text(s, '头环 + 放大器', 0.62, zy + 0.03, cw, 0.32, { size: 11, bold: true, color: K.muted, valign: 'middle' });
+  text(s, 'PC 端', 11.6, zy + 0.03, 1.1, 0.32, { size: 11, bold: true, color: K.muted, valign: 'middle', align: 'right' });
+
+  const stages = [
+    ['脑电采集', '电极拾取头皮电位，放大器放大、转成数字信号，连续传给 PC 端'],
+    ['截取片段', '收到触发后，从提示音起截取约 3 秒脑电'],
+    ['预处理', '带通滤波，去除 50 Hz 工频干扰、眼动和肌电伪迹，重参考；剔除接触不良的电极'],
+    ['特征提取', '时域、频域、时频、空域及电极间连接等特征；也可由神经网络直接学习'],
+    ['识别打分', '个人模型给每条语句打分；常用线性判别、支持向量机、黎曼几何、卷积神经网络等'],
+    ['判定', '最高分超过设定标准，且明显高于第二名，才输出；否则判不出'],
+    ['结果输出', '屏幕大字显示，语音播报，写入使用记录'],
   ];
-  const lab = 1.45, bx0 = rx + 0.3 + lab, bmax = rw - lab - 0.75, rowH = 0.27;
-  cases.forEach(([t, vals, verdict, win], k) => {
-    const cy = top + 1.0 + k * 2.4;
-    rect(s, rx + 0.2, cy, rw - 0.4, 2.2, { fill: K.white, r: 0.08 });
-    text(s, t, rx + 0.35, cy + 0.08, 1, 0.3, { size: 12, bold: true, color: K.accent, valign: 'middle' });
-    vals.forEach((v, i) => {
-      const y = cy + 0.45 + i * rowH;
-      text(s, names[i], rx + 0.3, y, lab - 0.1, rowH, { size: 10.5, color: K.muted, align: 'right', valign: 'middle' });
-      const color = i === win ? K.accent : i === 2 || i === 3 ? (win < 0 ? K.warn : K.strong) : K.strong;
-      rect(s, bx0, y + 0.05, Math.max(0.04, v * bmax), rowH - 0.1, { fill: color });
+  stages.forEach(([t, d], i) => {
+    const x = X(i);
+    rect(s, x, cy, cw, ch, { fill: K.white, line: K.strong, lw: 1, r: 0.08, name: t });
+    text(s, t, x, cy + 0.06, cw, 0.32, { size: 12.5, bold: true, align: 'center', valign: 'middle' });
+    text(s, d, x + 0.1, vy + vh + 0.1, cw - 0.2, cy + ch - (vy + vh + 0.1) - 0.05, { size: 9.5, color: K.muted, lh: 1.12 });
+    if (i < stages.length - 1) arrow(s, [[x + cw, vy + vh / 2], [X(i + 1), vy + vh / 2]], { color: K.accent, width: 1.5 });
+  });
+
+  // 各环节的示意图
+  const vx = (i) => X(i) + 0.08, vw = cw - 0.16;
+  // 0 采集：头环与放大器
+  art(s, 'headband', vx(0), vy + 0.02, { h: 0.74 });
+  art(s, 'ampSmall', vx(0) + vw - 0.55, vy + 0.5, { w: 0.55 });
+  // 1 截取：提示音时刻与截取窗口
+  {
+    const x = vx(1), t0 = x + 0.28, t1 = x + vw - 0.06;
+    rect(s, t0, vy + 0.2, t1 - t0, 0.5, { fill: K.accentSoft });
+    trace(s, x, vy + 0.22, vw, 0.46, (t) => wave(t, 0.8), { color: K.edge, width: 0.75 });
+    s.addShape(pres.shapes.LINE, { x: t0, y: vy + 0.1, w: 0, h: 0.66, line: { color: K.warn, width: 1.25 } });
+    tag(s, '提示音', t0, vy + 0.05, { size: 8, color: K.warn, bold: true });
+    tag(s, '约 3 秒', (t0 + t1) / 2, vy + 0.82, { size: 8.5, color: K.accent, bold: true });
+  }
+  // 2 预处理：处理前后
+  {
+    const x = vx(2);
+    const noisy = (t) => wave(t, 0.45) + 0.25 * Math.sin(t * 310) + (t > 0.55 && t < 0.72 ? 0.9 * Math.sin(((t - 0.55) / 0.17) * Math.PI) : 0);
+    trace(s, x, vy + 0.02, vw, 0.38, noisy, { color: K.strong, width: 0.75, n: 240 });
+    tag(s, '↓', x + vw / 2, vy + 0.47, { size: 9, color: K.muted });
+    trace(s, x, vy + 0.54, vw, 0.38, (t) => wave(t, 0.6), { color: K.accent, width: 0.9 });
+  }
+  // 3 特征：电极间连接矩阵 + 频带能量
+  {
+    const x = vx(3), n = 6, c = 0.125;
+    const shade = ['1D58A6', '4F7FBF', '8AA9D6', 'C3D3EA', 'E1EAF7'];
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const v = i === j ? 0 : Math.min(4, 1 + ((i * 7 + j * 7 + i * j) % 4));
+        rect(s, x + j * c, vy + 0.08 + i * c, c - 0.01, c - 0.01, { fill: shade[v] });
+      }
+    }
+    const bars = [0.55, 0.8, 0.45, 0.3, 0.6];
+    const bx = x + n * c + 0.1, bw = (vw - n * c - 0.12) / bars.length;
+    bars.forEach((v, k) => rect(s, bx + k * bw, vy + 0.83 - v * 0.7, bw - 0.03, v * 0.7, { fill: k === 1 ? K.accent : K.strong }));
+  }
+  // 4 识别打分：各条语句的得分
+  {
+    const x = vx(4), lab = 0.62, bmax = vw - lab - 0.02;
+    [['我渴了', 0.7], ['我饿了', 0.18], ['我累了', 0.1], ['我困了', 0.06]].forEach(([t, v], k) => {
+      const y = vy + 0.06 + k * 0.2;
+      text(s, t, x, y, lab - 0.05, 0.18, { size: 8, color: K.muted, align: 'right', valign: 'middle' });
+      rect(s, x + lab, y + 0.03, v * bmax, 0.12, { fill: k === 0 ? K.accent : K.strong });
     });
-    // 设定标准
-    const tx = bx0 + 0.5 * bmax;
-    s.addShape(pres.shapes.LINE, { x: tx, y: cy + 0.4, w: 0, h: 5 * rowH + 0.1, line: { color: K.crit, width: 1.25, dashType: 'dash' } });
-    tag(s, '设定标准', tx, cy + 0.3, { size: 9.5, color: K.crit });
-    text(s, verdict, rx + 0.35, cy + 1.85, rw - 0.7, 0.3, { size: 11.5, bold: true, color: win >= 0 ? K.accent : K.warn, valign: 'middle' });
-  });
-}
-
-// ───────────────────────── 8 第一期 · 开发流程 ─────────────────────────
-// 开发流程页的列：准备 → 采集数据 → 建立模型 → 主机软件 → 联调测试 → 结果
-function devHeader(s) {
-  const { X, w } = FLOW;
-  ['准备', '采集数据', '建立模型', '主机软件', '联调测试'].forEach((t, i) => {
-    text(s, t, X(i), 1.2, w, 0.35, { size: 12.5, bold: true, color: K.muted, align: 'center', valign: 'middle' });
-  });
-  hline(s, FLOW.cx0, 1.62, X(5) + w - FLOW.cx0, { color: K.line });
-}
-function devLine(s, label, y, steps, done, h = 0.95) {
-  const { X, w } = FLOW;
-  text(s, label, M, y, FLOW.cx0 - M - 0.1, h, { size: 13, bold: true, valign: 'middle' });
-  steps.forEach(([col, lines], i) => {
-    box(s, X(col), y, w, h, lines, { size: 12, subSize: 10.5 });
-    const next = i < steps.length - 1 ? steps[i + 1][0] : done ? 5 : null;
-    if (next !== null && next === col + 1) arrow(s, [[X(col) + w, y + h / 2], [X(next), y + h / 2]]);
-  });
-  if (done) box(s, FLOW.X(5), y + 0.15, w, h - 0.3, [{ t: done, size: 13 }], { kind: 'solid', pill: true });
-}
-
-{
-  const s = addSlide('第一期 · 开发流程');
-  devHeader(s);
-  const { X, w } = FLOW;
-  const yd = 1.95, hd = 0.75;
-  text(s, '设备', M, yd, FLOW.cx0 - M - 0.1, hd, { size: 13, bold: true, valign: 'middle' });
-  box(s, X(0), yd, X(2) + w - X(0), hd, ['按硬件需求选定采集设备和主机'], { kind: 'note', size: 12.5 });
-  const ya = 3.25, yb = 4.95, h = 0.95;
-  devLine(s, '1a', ya, [
-    [0, ['设计采集流程', { t: '提示方式、每类次数', sub: true }]],
-    [1, ['采集是 / 否数据', { t: '含静息状态', sub: true }]],
-    [2, ['是 / 否模型', { t: '训练并离线测试', sub: true }]],
-    [3, ['主机软件', { t: '校准、是 / 否识别、显示播报', sub: true }]],
-    [4, ['实时联调测试']],
-  ], '1a 可以使用');
-  devLine(s, '1b', yb, [
-    [0, ['确定第一期语料', { t: '4–6 条', sub: true }]],
-    [1, ['采集需求语句数据']],
-    [2, ['需求模型', { t: '训练并离线测试', sub: true }]],
-    [3, ['主机软件', { t: '加入需求识别', sub: true }]],
-    [4, ['实时联调测试']],
-  ], '1b 可以使用');
-  const ex = X(4) + w / 2, ey = yd + hd / 2;
-  arrow(s, [[X(2) + w, ey], [ex, ey], [ex, ya]]);
-  tag(s, '设备到位', (X(2) + w + ex) / 2, ey, { bg: true });
-  arrow(s, [[X(3) + w / 2, ya + h], [X(3) + w / 2, yb]]);
-  tag(s, '在 1a 基础上增加', X(3) + w / 2 + 0.08, (ya + h + yb) / 2, { align: 'left' });
-  text(s, '采集数据、建立模型可先在实验室现有设备上进行，与设备选型同时推进；是 / 否和需求语句的数据可在同一批采集中完成。',
-    M, 6.3, CW, 0.6, { size: 12.5, color: K.muted });
-}
-
-// ───────────────────────── 9 第二期 · 产品架构 ─────────────────────────
-{
-  const s = addSlide('第二期 · 产品架构');
-  archDiagram(s, 2);
-  const { x, y, h } = strip(s, '本期新增');
-  text(s, [
-    '**任务态检测**：使用者想说时不用等按键，主机自动发现并识别（自由表达）',
-    '**需求模型**扩充第二批语料（待定）；校准时增加一段静息记录；硬件沿用第一期',
-  ], x, y + 0.12, CW - 1.85, h - 0.2, { size: 12.5, gap: 4, valign: 'middle' });
-}
-
-// ───────────────────────── 10 第二期 · 使用流程 ─────────────────────────
-{
-  const s = addSlide('第二期 · 使用流程');
-  actorLegend(s);
-  const { X, w } = FLOW;
-  flowRow(s, '使用前', 1.2, 0.65, [
-    [0, 'care', ['佩戴采集设备']],
-    [1, 'host', ['信号检查']],
-    [2, 'user', ['使用前校准', { t: '另录一段静息', sub: true, color: K.new }]],
-    [3, 'solid', ['开始使用']],
-  ]);
-  const y1 = 2.45, h = 0.9;
-  flowRow(s, '自由表达', y1, h, [
-    [0, 'user', ['想说一条需求', { t: '不用等按键', sub: true }]],
-    [1, 'host', ['任务态检测', { t: '发现使用者在想', sub: true }]],
-    [2, 'host', ['自动截取', { t: '这段脑电', sub: false, size: 12.5 }]],
-    [3, 'host', ['需求识别']],
-    [4, 'host', ['显示并播报该需求']],
-  ]);
-  const yb = 3.95;
-  arrow(s, [[X(3) + w / 2, y1 + h], [X(3) + w / 2, yb]]);
-  tag(s, '判不出', X(3) + w / 2 + 0.08, (y1 + h + yb) / 2, { align: 'left' });
-  box(s, X(2), yb, 2 * w + FLOW.g, 0.7, ['转为逐条问是 / 否', { t: '照护者按清单逐条问，按应答方式回答', sub: true }], { kind: 'care', size: 12.5 });
-  flowRow(s, '应答', 5.25, 0.9, [
-    [0, 'care', ['照护者提问并按“回答”键', { t: '与第一期相同', sub: true }], 2],
-    [2, 'user', ['想“是”或“否”']],
-    [3, 'host', ['是 / 否识别']],
-    [4, 'host', ['显示并播报结果']],
-  ]);
-}
-
-// ───────────────────────── 11 第二期 · 任务态检测原理 ─────────────────────────
-{
-  const s = addSlide('第二期 · 任务态检测原理');
-  const x0 = 2.1, x1 = SW - M - 0.1, n = 20, step = (x1 - x0) / n;
-  const think = (i) => i >= 9 && i <= 14; // 第 9–14 个窗口对应“在想”
-  // 行标签
-  [['脑电', 1.7], ['滑动窗口', 2.88], ['“在想”得分', 5.1]].forEach(([t, y]) => text(s, t, M, y - 0.2, x0 - M - 0.15, 0.4, { size: 13, bold: true, valign: 'middle' }));
-  // 示意脑电：空闲时起伏小，在想时变化明显
-  const pts = [];
-  const W = x1 - x0, baseY = 0.55;
-  for (let k = 0; k <= 240; k++) {
-    const t = k / 240, i = Math.floor(t * n);
-    const amp = think(i) ? 0.42 : 0.14;
-    const y = baseY - amp * (0.6 * Math.sin(k * 0.9) + 0.4 * Math.sin(k * 2.3 + 1)) ;
-    pts.push({ x: +(t * W).toFixed(3), y: +Math.max(0.02, Math.min(1.08, y)).toFixed(3) });
+    const tx = x + lab + 0.5 * bmax;
+    s.addShape(pres.shapes.LINE, { x: tx, y: vy + 0.02, w: 0, h: 0.84, line: { color: K.crit, width: 1, dashType: 'dash' } });
   }
-  s.addShape(pres.shapes.CUSTOM_GEOMETRY, { x: x0, y: 1.15, w: W, h: 1.1, points: pts, line: { color: K.accent, width: 1.25 }, fill: { type: 'none' } });
-  rect(s, x0 + 9 * step, 1.13, 6 * step, 1.14, { line: K.new, lw: 1.25, dash: 'dash' });
-  tag(s, '使用者开始想一条需求', x0 + 12 * step, 1.07, { color: K.new, bold: true, size: 11, bg: true });
-  // 滑动窗口：每步向后移动半个窗口
-  for (let i = 0; i < n - 1; i++) {
-    const y = 2.65 + (i % 2) * 0.22;
-    rect(s, x0 + i * step, y, 2 * step - 0.04, 0.16, { fill: think(i) ? K.newSoft : K.surface2, line: think(i) ? K.new : K.strong, lw: 0.75 });
+  // 5 判定
+  {
+    const x = vx(5);
+    s.addText([{ text: '够高且', options: { breakLine: true } }, { text: '明显领先？' }], {
+      shape: pres.shapes.DIAMOND, x: x + 0.05, y: vy + 0.06, w: vw - 0.1, h: 0.8, fill: { color: K.accentSoft }, line: { color: K.accent, width: 1 },
+      fontSize: 8.5, bold: true, color: K.accent, align: 'center', valign: 'middle', margin: 0,
+    });
+    tag(s, '是', X(6) - 0.1, vy + vh / 2 - 0.14, { size: 9, color: K.accent, bold: true });
   }
-  text(s, '每个窗口约 1 秒，每次向后移动约 0.5 秒；每个窗口都与本人静息状态的特征比对，差别越大，“在想”得分越高',
-    x0, 3.2, x1 - x0, 0.35, { size: 11.5, color: K.muted, valign: 'middle' });
-  // 得分柱：空闲时偶有单个窗口超过标准，不触发；连续 3 个窗口超过才判定在想
-  const by = 5.5, bmax = 1.6, thr = 0.55;
-  const score = (i) => (think(i) ? [0.62, 0.78, 0.86, 0.84, 0.8, 0.7][i - 9] : i === 4 ? 0.6 : [0.18, 0.24, 0.15, 0.3, 0, 0.2, 0.27, 0.16, 0.33][i] ?? 0.2);
-  for (let i = 0; i < n; i++) {
-    const v = score(i);
-    const over = v >= thr;
-    rect(s, x0 + i * step + step * 0.2, by - v * bmax, step * 0.6, v * bmax, { fill: over ? (think(i) ? K.accent : K.warn) : K.strong });
-  }
-  hline(s, x0, by - thr * bmax, x1 - x0, { color: K.crit, dash: 'dash', width: 1.25 });
-  tag(s, '设定标准', x0 - 0.08, by - thr * bmax, { align: 'right', size: 10.5, color: K.crit, bold: true });
-  hline(s, x0, by, x1 - x0, { color: K.edge, width: 1 });
-  tag(s, '单个窗口偶然超过：不触发', x0 + 4.5 * step, by - 0.6 * bmax - 0.2, { size: 10.5, color: K.warn, bold: true, bg: true });
-  // 连续 3 个窗口超过 → 判定在想 → 触发需求识别
-  const cxA = x0 + 9 * step, cxB = x0 + 12 * step;
-  rect(s, cxA + 0.03, by - 0.95 * bmax, cxB - cxA - 0.06, 0.95 * bmax + 0.05, { line: K.accent, lw: 1.25, dash: 'dash' });
-  const nx = x0 + 15.5 * step;
-  arrow(s, [[cxB, by - 0.9 * bmax], [nx, by - 0.9 * bmax]], { color: K.accent });
-  box(s, nx, by - 0.9 * bmax - 0.36, x1 - nx, 0.72, ['连续 3 个窗口超过标准', { t: '判定在想 → 自动触发需求识别', sub: true, color: K.accent }], { kind: 'accent', size: 12.5 });
-  text(s, '时间 →', x1 - 0.8, by + 0.08, 0.8, 0.3, { size: 10.5, color: K.muted, align: 'right' });
-  text(s, '要求“连续几个窗口”是为了避免偶然波动造成误触发；窗口长短、标准高低和连续个数都在开发中按测试结果确定。',
-    M, 6.35, CW, 0.5, { size: 12.5, color: K.muted });
+  // 6 输出
+  art(s, 'laptop', vx(6) + (vw - 0.95) / 2, vy - 0.02, { w: 0.95 });
+
+  // 触发
+  const c1 = X(1) + cw / 2, ty = 1.18, th = 0.56, tm = ty + th / 2;
+  text(s, '触发', M, ty, 0.6, th, { size: 12.5, bold: true, valign: 'middle' });
+  box(s, 1.05, ty, 1.7, th, ['照护者按键', { t: '第一期起', sub: true }], { kind: 'care', size: 11.5, subSize: 9.5 });
+  const tw = 3.0;
+  box(s, c1 + 0.45, ty, tw, th, ['任务态检测', { t: '第二期起：持续分析脑电，发现“在想”', sub: true }], { kind: 'user', size: 11.5, subSize: 9.5 });
+  arrow(s, [[2.75, tm], [c1, tm], [c1, cy]], { color: K.warn, width: 1.5 });
+  arrow(s, [[c1 + 0.45, tm], [c1, tm]], { color: K.new, width: 1.5, head: false });
+  // 判不出 → 重新开始
+  const c5 = X(5) + cw / 2;
+  box(s, 8.75, ty, 12.73 - 8.75, th, ['判不出', { t: '提示再想一次；需求判不出时改为逐条问是 / 否', sub: true }], { kind: 'note', size: 11.5, subSize: 9.5 });
+  arrow(s, [[c5, vy + 0.06], [c5, ty + th]], { color: K.muted });
+  tag(s, '否', c5 + 0.12, cy - 0.12, { size: 9, color: K.muted, bold: true });
+  arrow(s, [[8.75, tm], [c1 + 0.45 + tw, tm]], { color: K.muted, dashed: true });
+  tag(s, '重新开始一次', (8.75 + c1 + 0.45 + tw) / 2, tm, { size: 9.5, bg: true });
+
+  // 使用前校准
+  const by = 5.5, bh = 0.68;
+  text(s, [['使用前校准', { bold: true, size: 12.5 }], ['首次使用前', { size: 9.5, color: K.muted }]], M + 0.1, by, 1.6, bh, { gap: 0, valign: 'middle' });
+  box(s, X(1), by, X(2) + cw - X(1), bh, ['按提示依次想每条语句', { t: '每条若干次，记下对应的脑电', sub: true }], { kind: 'accent', size: 11.5, subSize: 9.5 });
+  box(s, X(3), by, cw, bh, ['预处理、提取特征', { t: '与使用中相同', sub: true }], { kind: 'accent', size: 11.5, subSize: 9.5 });
+  box(s, X(4), by, cw, bh, ['训练个人模型'], { kind: 'accent', size: 11.5 });
+  arrow(s, [[X(2) + cw, by + bh / 2], [X(3), by + bh / 2]], { color: K.accent });
+  arrow(s, [[X(3) + cw, by + bh / 2], [X(4), by + bh / 2]], { color: K.accent });
+  const c4 = X(4) + cw / 2;
+  arrow(s, [[c4, by], [c4, cy + ch]], { color: K.accent, width: 1.5 });
+  tag(s, '个人模型', c4 + 0.08, (by + cy + ch) / 2, { align: 'left', size: 10, color: K.accent, bold: true });
+  text(s, '图中波形与得分为示意。', M, 6.55, 6, 0.3, { size: 9.5, color: K.strong, valign: 'middle' });
 }
 
-// ───────────────────────── 12 第二期 · 开发流程 ─────────────────────────
+// ───────────────────────── 7 功能 ─────────────────────────
 {
-  const s = addSlide('第二期 · 开发流程');
-  devHeader(s);
-  const { X, w } = FLOW;
-  const ya = 2.0, yb = 3.9, h = 0.95;
-  devLine(s, '任务态检测', ya, [
-    [0, ['设计采集流程', { t: '静息与想语句交替', sub: true }]],
-    [1, ['采集两类数据', { t: '任务态和空闲态，含日常干扰', sub: true }]],
-    [2, ['任务态检测模型', { t: '训练并离线测试', sub: true }]],
-    [3, ['主机软件', { t: '加入自由表达', sub: true }]],
-    [4, ['实时联调测试', { t: '重点看误触发', sub: true }]],
-  ], '第二期可以使用');
-  devLine(s, '第二批语料', yb, [
-    [0, ['确定第二批语料']],
-    [1, ['采集语句数据']],
-    [2, ['需求模型扩充', { t: '重新训练并测试', sub: true }]],
-  ], null);
-  arrow(s, [[X(2) + w, yb + h / 2], [X(3) + w / 2, yb + h / 2], [X(3) + w / 2, ya + h]]);
-  text(s, '硬件沿用第一期；主机软件在第一期基础上增加任务态检测和第二批语料。', M, 5.4, CW, 0.4, { size: 12.5, color: K.muted });
-}
-
-// ───────────────────────── 13 第三期 ─────────────────────────
-{
-  const s = addSlide('第三期 · 产品架构与开发');
-  archDiagram(s, 3);
-  const { x, y, h } = strip(s, '本期开发');
-  const steps = ['确定第三批语料', '采集第三批语句数据', '需求模型扩充', '实时联调测试'];
-  const sw = 1.95, g = 0.3;
-  steps.forEach((t, i) => {
-    box(s, x + i * (sw + g), y + 0.22, sw, h - 0.44, [{ t, size: 12 }]);
-    arrow(s, [[x + i * (sw + g) + sw, y + h / 2], [x + (i + 1) * (sw + g), y + h / 2]]);
+  const s = addSlide('功能');
+  // 界面（PC 端屏幕）
+  const fx = 0.5, fy = 1.15, fw = 7.4, fh = 4.75;
+  rect(s, fx, fy, fw, fh, { fill: K.dark, r: 0.12 });
+  const x0 = fx + 0.12, y0 = fy + 0.12, w0 = fw - 0.24, h0 = fh - 0.24;
+  rect(s, x0, y0, w0, h0, { fill: K.screen });
+  rect(s, x0, y0, w0, 0.46, { fill: K.dark });
+  text(s, '辅助沟通', x0 + 0.18, y0, 1.5, 0.46, { size: 13, bold: true, color: K.white, valign: 'middle' });
+  s.addShape(pres.shapes.OVAL, { x: x0 + 3.55, y: y0 + 0.17, w: 0.12, h: 0.12, fill: { color: K.ok }, line: { color: K.ok } });
+  text(s, '头环已连接 · 信号良好', x0 + 3.72, y0, 2.0, 0.46, { size: 10, color: 'C9D3DE', valign: 'middle' });
+  chip(s, '个人校准', x0 + w0 - 1.05, y0 + 0.09, { colors: [K.white, K.darkPanel], line: '52606F', size: 9.5, w: 0.9 });
+  const card = (x, y, w, h) => rect(s, x, y, w, h, { fill: K.white, r: 0.08 });
+  const cy0 = y0 + 0.62, chh = h0 - 0.78;
+  // 电极状态
+  const ax = x0 + 0.16, aw = 1.6;
+  card(ax, cy0, aw, chh);
+  text(s, '电极状态', ax + 0.15, cy0 + 0.1, aw, 0.3, { size: 10.5, bold: true, valign: 'middle' });
+  const hx = ax + aw / 2, hy = cy0 + 1.5;
+  s.addShape(pres.shapes.OVAL, { x: hx - 0.6, y: hy - 0.75, w: 1.2, h: 1.5, fill: { type: 'none' }, line: { color: K.strong, width: 1.25 } });
+  [[0, -0.6], [-0.33, -0.42], [0.33, -0.42], [-0.48, 0], [0.48, 0], [-0.33, 0.42], [0.33, 0.42], [0, 0], [0, -0.3], [-0.18, 0.2], [0.18, 0.2]].forEach(([dx, dy], i) => {
+    const d = 0.14;
+    s.addShape(pres.shapes.OVAL, { x: hx + dx - d / 2, y: hy + dy - d / 2, w: d, h: d, fill: { color: i === 5 ? 'E2AB55' : K.ok }, line: { color: K.white, width: 0.5 } });
   });
-  box(s, x + 4 * (sw + g), y + 0.27, 1.65, h - 0.54, [{ t: '第三期可以使用', size: 12.5 }], { kind: 'solid', pill: true });
+  text(s, '接触良好', ax + 0.15, cy0 + chh - 0.45, aw, 0.3, { size: 9.5, color: K.muted, valign: 'middle' });
+  // 识别结果
+  const bx = ax + aw + 0.14, bw = 3.5;
+  card(bx, cy0, bw, chh);
+  text(s, '识别结果', bx + 0.18, cy0 + 0.1, 2, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
+  text(s, '我渴了', bx, cy0 + 0.75, bw, 0.9, { size: 44, bold: true, align: 'center', valign: 'middle' });
+  icon(s, 'volume-2', bx + bw / 2 - 0.62, cy0 + 1.78, 0.3, 'accent');
+  text(s, '已语音播报', bx + bw / 2 - 0.27, cy0 + 1.76, 1.3, 0.34, { size: 11, bold: true, color: K.accent, valign: 'middle' });
+  const py = cy0 + chh - 0.62;
+  chip(s, '是 / 否应答', bx + 0.42, py, { colors: [K.accent, K.white], line: K.accent, size: 10, w: 1.25, h: 0.34 });
+  chip(s, '需求表达', bx + bw - 0.42 - 1.25, py, { colors: [K.white, K.accent], size: 10, w: 1.25, h: 0.34 });
+  // 使用记录
+  const rx = bx + bw + 0.14, rw = x0 + w0 - 0.16 - rx;
+  card(rx, cy0, rw, chh);
+  text(s, '使用记录', rx + 0.15, cy0 + 0.1, rw, 0.3, { size: 10.5, bold: true, valign: 'middle' });
+  [['10:42', '我渴了'], ['10:15', '是'], ['09:58', '否'], ['09:30', '我想上厕所']].forEach(([t, v], i) => {
+    const y = cy0 + 0.5 + i * 0.68;
+    text(s, t, rx + 0.15, y, rw - 0.2, 0.24, { size: 9, color: K.strong, valign: 'middle' });
+    text(s, v, rx + 0.15, y + 0.24, rw - 0.2, 0.3, { size: 11, bold: true, valign: 'middle' });
+  });
+  // 判不出时的提示
+  const ny = fy + fh + 0.2;
+  rect(s, fx, ny, 3.9, 0.62, { fill: K.screen, line: K.line, r: 0.08 });
+  text(s, '没有识别出来，请再想一次', fx + 0.2, ny, 3.5, 0.62, { size: 12, bold: true, color: K.warn, valign: 'middle' });
+  text(s, '判不出时的屏幕提示', fx + 4.05, ny, 2.5, 0.62, { size: 10.5, color: K.muted, valign: 'middle' });
+
+  // 界面上的编号
+  const num = (n, x, y) => circle(s, x - 0.15, y - 0.15, 0.3, n, { size: 11, fill: K.warn });
+  num('1', ax + aw - 0.05, cy0 + 0.05);
+  num('2', bx + 0.42, py);
+  num('3', bx + bw - 0.42 - 1.25, py);
+  num('4', bx + bw - 0.25, cy0 + 0.95);
+  num('5', fx + 0.02, ny + 0.02);
+  num('6', rx + rw - 0.05, cy0 + 0.05);
+  num('7', x0 + w0 - 1.05, y0 + 0.1);
+
+  // 右侧：功能说明
+  const lx = 8.25, lw = SW - M - lx;
+  [
+    ['信号检查', '显示每个电极的接触状态，全部良好再开始'],
+    ['是 / 否应答', '照护者问完按「回答」，识别使用者想的“是”或“否”'],
+    ['需求表达', '按「说需求」，从需求语句中识别使用者想的那一条'],
+    ['显示与播报', '结果大字显示，同时语音播报'],
+    ['判不出时', '提示再想一次；需求判不出时，改为逐条问是 / 否'],
+    ['使用记录', '保存每次的结果和时间，可回看'],
+    ['个人校准', '首次使用前校准，之后可随时重新校准'],
+  ].forEach(([t, d], i) => {
+    const y = 1.15 + i * 0.73;
+    circle(s, lx, y + 0.04, 0.3, String(i + 1), { size: 11, fill: K.warn });
+    text(s, t, lx + 0.42, y, lw - 0.42, 0.34, { size: 13, bold: true, valign: 'middle' });
+    text(s, d, lx + 0.42, y + 0.33, lw - 0.42, 0.36, { size: 10.5, color: K.muted, valign: 'top' });
+  });
+  box(s, lx, 6.35, lw, 0.5, [{ t: '第二期起：自动发现使用者想表达，见版本规划', size: 11, color: K.new }], { kind: 'user', margin: 6 });
+}
+
+// ───────────────────────── 8 版本规划 ─────────────────────────
+// 每一期是一次版本更新：硬件不变，更新 PC 端软件和语料；重点是触发方式的变化
+{
+  const s = addSlide('版本规划');
+  const top = 1.15, colW = 3.9, gap = (CW - 3 * colW) / 2, bottom = 6.45;
+  const X = (i) => M + i * (colW + gap);
+  const fx = (i) => X(i) + 0.25, fw = colW - 0.5;
+  const label = (t, x, y) => text(s, t, x, y, 2, 0.28, { size: 11, bold: true, color: K.muted, valign: 'middle' });
+  const fb = (x, y, w, h, lines, kind) => box(s, x, y, w, h, lines, { kind, size: 11.5, subSize: 9.5 });
+  [
+    ['V1.0', '第一期', '按键触发'],
+    ['V2.0', '第二期', '自动检测 + 按键确认'],
+    ['V3.0', '第三期', '自动触发，保留按键'],
+  ].forEach(([v, p, sub], i) => {
+    const x = X(i);
+    rect(s, x, top, colW, bottom - top, { fill: K.surface2, r: 0.12 });
+    text(s, v, x + 0.25, top + 0.12, 1.0, 0.5, { size: 22, bold: true, color: K.accent, valign: 'middle' });
+    text(s, [[p, { bold: true, size: 13 }], [sub, { size: 11, color: K.muted }]], x + 1.25, top + 0.1, colW - 1.4, 0.56, { gap: 0, valign: 'middle' });
+    label('触发方式', fx(i), 1.88);
+    label('语料', fx(i), 4.3);
+    label('本版变化', fx(i), 5.62);
+    if (i < 2) arrow(s, [[x + colW + 0.03, top + 0.4], [X(i + 1) - 0.03, top + 0.4]], { color: K.accent, width: 1.5 });
+  });
+
+  // 触发方式的小流程
+  const fy0 = 2.2, fh = 0.38, fg = 0.14, row = (k) => fy0 + k * (fh + fg);
+  const flow = (x, w, steps) => steps.forEach(([lines, kind], k) => {
+    fb(x, row(k), w, fh, lines, kind);
+    if (k < steps.length - 1) arrow(s, [[x + w / 2, row(k) + fh], [x + w / 2, row(k + 1)]]);
+  });
+  flow(fx(0), fw, [
+    [['照护者按「回答」或「说需求」'], 'care'],
+    [['提示音'], 'plain'],
+    [['截取约 3 秒脑电'], 'plain'],
+    [['识别并输出'], 'solid'],
+  ]);
+  flow(fx(1), fw, [
+    [['持续分析脑电'], 'user'],
+    [['发现使用者“在想”'], 'user'],
+    [['提醒照护者，按键确认'], 'care'],
+    [['识别并输出'], 'solid'],
+  ]);
+  // V3：自动路径为主，按键路径保留并行
+  const mw = 1.95, kx = fx(2) + mw + 0.22, kw = fw - mw - 0.22;
+  flow(fx(2), mw, [
+    [['持续分析脑电'], 'plain'],
+    [['发现使用者“在想”'], 'plain'],
+    [['直接识别'], 'user'],
+    [['输出'], 'solid'],
+  ]);
+  fb(kx, row(1), kw, row(2) + fh - row(1), ['照护者按键', { t: '保留，可随时发起', sub: true }], 'care');
+  arrow(s, [[kx, row(2) + fh / 2], [fx(2) + mw, row(2) + fh / 2]], { color: K.warn });
+
+  // 语料
+  text(s, '是 / 否 + 需求语句前 4–6 条（深色优先）', fx(0), 4.6, fw, 0.3, { size: 11, bold: true, valign: 'middle' });
+  let cx = fx(0), ry = 4.98;
+  NEEDS.slice(0, 6).forEach((t, k) => {
+    const w = textWidth(t, 9.5) + 0.22;
+    if (cx + w > fx(0) + fw) { cx = fx(0); ry += 0.32; }
+    chip(s, t, cx, ry, { colors: k < 4 ? [K.white, K.accent] : [K.accent, K.white], line: K.accent, size: 9.5, h: 0.26 });
+    cx += w + 0.08;
+  });
+  [[1, '第二批'], [2, '第三批']].forEach(([i, b]) => {
+    text(s, `沿用上一版，新增${b}需求语句`, fx(i), 4.6, fw, 0.3, { size: 11, bold: true, valign: 'middle' });
+    text(s, '（暂不讨论）', fx(i), 4.92, fw, 0.28, { size: 10, color: K.muted, valign: 'middle' });
+  });
+
+  // 本版变化
+  [
+    '首个版本：按键触发的是 / 否应答和需求表达',
+    '新增任务态检测：发现使用者“在想”，提醒照护者',
+    '发现“在想”后直接识别，不用等照护者确认',
+  ].forEach((t, i) => text(s, t, fx(i), 5.92, fw, 0.42, { size: 11, bold: true, color: i ? K.new : K.ink, valign: 'top' }));
+
+  text(s, '三个版本硬件相同，每次更新为 PC 端软件升级和语料扩充。橙色为照护者操作，绿色为相比上一版的变化。', M, 6.6, CW, 0.32, { size: 11, color: K.muted, valign: 'middle' });
 }
 
 // ───────────────────────── 写出并写入主题 ─────────────────────────

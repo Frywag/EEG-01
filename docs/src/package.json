@@ -1,0 +1,8 @@
+{
+  "name": "eeg-01-docs",
+  "private": true,
+  "description": "生成脑机接口产品方案 PPT（产品渲染图用 three.js，在 Playwright 自带的 Chromium 里渲染）",
+  "dependencies": {
+    "three": "0.169.0"
+  }
+}
