@@ -661,8 +661,8 @@ function specTable(slide, rows, x, y, w, o = {}) {
   const rowHead = (t) => [t, { bold: true, fill: { color: K.surface2 } }];
   const keep = (t) => ({ t, color: K.strong, size: 10 });
   const add = (t) => ({ t: `＋${t}`, color: K.new, bold: true, size: 11.5 });
-  // 语料：底色稍浅、字稍大，每行两句
-  const tint = { fill: { color: 'F2F6FB' } };
+  // 语料：换成蓝色系（浅蓝底、蓝字），字稍大，每行两句；新增与否看前面的绿色“＋”类别名
+  const tint = { fill: { color: 'EEF3FA' } };
   const said = (color) => ({ size: 12.5, bold: true, color });
   const pairs = (a, color) => [a.slice(0, 2), a.slice(2)].map((p) => ({ t: p.join('　'), ...said(color) }));
   table(s, [
@@ -678,10 +678,10 @@ function specTable(slide, rows, x, y, w, o = {}) {
       ['信号检查、个人校准、是 / 否应答、生活需求表达、显示与语音播报、使用记录'],
       [keep('沿用第一期'), add('感受表达'), add('自动发现想表达，提醒照护者')],
       [keep('沿用第二期'), add('紧急需求自动识别，紧急播报')]],
-    [rowHead('语料'),
-      [[{ t: '是 / 否', ...said(K.ink) }, { t: '生活需求：', size: 10, bold: true, color: K.muted }, ...pairs(LIFE, K.ink)], tint],
-      [[keep('沿用第一期'), { t: '＋感受表达：', size: 10, bold: true, color: K.new }, ...pairs(FEELINGS, K.new)], tint],
-      [[keep('沿用第二期'), { t: '＋紧急需求：', size: 10, bold: true, color: K.new }, ...pairs(URGENT, K.new)], tint]],
+    [['语料', { bold: true, color: K.accent, fill: { color: K.accentSoft } }],
+      [[{ t: '是 / 否', ...said(K.accent) }, { t: '生活需求：', size: 10, bold: true, color: K.muted }, ...pairs(LIFE, K.accent)], tint],
+      [[keep('沿用第一期'), { t: '＋感受表达：', size: 10, bold: true, color: K.new }, ...pairs(FEELINGS, K.accent)], tint],
+      [[keep('沿用第二期'), { t: '＋紧急需求：', size: 10, bold: true, color: K.new }, ...pairs(URGENT, K.accent)], tint]],
   ], M, 2.3, CW, [hw, pw, pw, pw], { size: 10.5, rowH: [0.75, 1.25, 0.95, 1.2], valign: 'top' });
   text(s, '每一期都包含前一期的全部内容，单独拿出来就能用；绿色为本期新增。',
     M, 6.62, CW, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
