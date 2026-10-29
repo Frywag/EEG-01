@@ -659,18 +659,20 @@ function specTable(slide, rows, x, y, w, o = {}) {
 // 第二、三期只列本期新增（绿框，标“＋”），沿用的部分用一行灰字带过，每期加了几项一数便知
 {
   const s = addSlide('分期产品');
-  const hw = 1.35, pw = (CW - hw) / 3;
+  const hw = 1.15, pw = (CW - hw) / 3;
   const colX = (i) => M + hw + i * pw;
+  text(s, '每一期都包含前一期的全部内容，单独拿出来就能用；绿框为本期新增，一框一项。',
+    M + 3, 0.35, CW - 3, 0.6, { size: 12, color: K.muted, align: 'right', valign: 'middle' });
   // 每期重点
-  const hy = 1.1, hh = 0.66;
-  text(s, '本期重点', M, hy, hw - 0.1, hh, { size: 12, bold: true, valign: 'middle' });
+  const hy = 1.08, hh = 0.68;
+  text(s, '本期重点', M, hy, hw - 0.1, hh, { size: 13.5, bold: true, valign: 'middle' });
   [
     ['第一期 · V1.0', '照护者按键，能回答是 / 否、说生活需求'],
     ['第二期 · V2.0', '系统能发现使用者“在想”，新增感受表达'],
     ['第三期 · V3.0', '紧急需求自动识别，不用等照护者'],
   ].forEach(([t, d], i) => {
-    const x = colX(i) + 0.08, w = pw - 0.4;
-    tbox(s, x, hy, w, hh, [{ t, size: 13, color: K.accent }, { t: d, size: 11.5, bold: true, color: i ? K.new : K.ink }]);
+    const x = colX(i) + 0.08, w = pw - 0.3;
+    tbox(s, x, hy, w, hh, [{ t, size: 14.5, color: K.accent }, { t: d, size: 12.5, bold: true, color: i ? K.new : K.ink }]);
     if (i < 2) tarrow(s, [[x + w, hy + hh / 2], [colX(i + 1) + 0.08, hy + hh / 2]]);
   });
 
@@ -688,7 +690,7 @@ function specTable(slide, rows, x, y, w, o = {}) {
     ['运行机制', [
       [['触发：照护者按键'], ['是 / 否解码器\n（2 分类）', '生活需求解码器\n（4 分类）'], ['判不出：提示再想一次\n生活需求判不出时，改为逐条问是 / 否']],
       [[keep('沿用第一期')], [add('任务态检测器（2 分类）\n发现“在想”，提醒照护者按键')], [add('感受表达解码器（4 分类）')]],
-      [[keep('沿用第二期')], [add('发现“在想”后直接识别\n识别出即紧急播报，识别不出再提醒照护者')], [add('紧急需求解码器（4 分类）')]],
+      [[keep('沿用第二期')], [add('发现“在想”后直接识别\n识别出即紧急播报，否则提醒照护者')], [add('紧急需求解码器（4 分类）')]],
     ]],
     ['搭载功能', [
       [['信号检查', '个人校准'], ['是 / 否应答', '生活需求表达'], ['显示与语音播报', '使用记录']],
@@ -703,15 +705,15 @@ function specTable(slide, rows, x, y, w, o = {}) {
   ];
 
   // 尺寸：先按字数估出每项的高度，再定每行行高
-  const PAD = 0.08, GAP = 0.06, SIZE = 11.5, LABEL = 1.05;
+  const PAD = 0.08, GAP = 0.06, SIZE = 13, LABEL = 1.05;
   const cw = pw - 2 * PAD;
   const pairs = (a) => (a.length > 2 ? [a.slice(0, 2), a.slice(2)] : [a]).map((p) => p.join('　'));
   const itemH = (it, w) => {
-    if (it.keep) return 0.2;
-    if (it.words) return 0.1 + pairs(it.words).length * 0.24;
+    if (it.keep) return 0.24;
+    if (it.words) return 0.1 + pairs(it.words).length * 0.27;
     const t = typeof it === 'string' ? it : it.t;
     const n = t.split('\n').reduce((sum, l) => sum + Math.ceil((textWidth(l, SIZE) * 1.06) / (w - 0.14)), 0);
-    return 0.1 + n * 0.2;
+    return 0.1 + n * 0.23;
   };
   const layout = (rows) => {
     let y = 0;
@@ -728,9 +730,9 @@ function specTable(slide, rows, x, y, w, o = {}) {
   const rowH = laid.map((cells) => Math.max(...cells.map((c) => c.h)) + 2 * PAD);
 
   // 底表：只有行名和边框，各项画在上面
-  const gy = hy + hh + 0.16;
+  const gy = hy + hh + 0.14;
   const tint = { fill: { color: 'EEF3FA' } };
-  const rowHead = (t, fill = K.surface2, color = K.ink) => [t, { bold: true, fontSize: 12.5, color, fill: { color: fill }, align: 'center' }];
+  const rowHead = (t, fill = K.surface2, color = K.ink) => [t, { bold: true, fontSize: 14, color, fill: { color: fill }, align: 'center' }];
   table(s, grid.map(([name], ri) => {
     const isCorpus = name === '语料';
     return [isCorpus ? rowHead(name, K.accentSoft, K.accent) : rowHead(name), ...[0, 1, 2].map(() => ['', isCorpus ? tint : {}])];
@@ -744,12 +746,12 @@ function specTable(slide, rows, x, y, w, o = {}) {
       const x0 = colX(ci) + PAD, y0 = ry + PAD;
       cell.rows.forEach(({ y, h, iw, items }) => items.forEach((it, k) => {
         const x = x0 + k * (iw + GAP);
-        if (it.keep) return text(s, it.keep, x, y0 + y, iw, h, { size: 10.5, color: K.muted, valign: 'middle' });
+        if (it.keep) return text(s, it.keep, x, y0 + y, iw, h, { size: 12, color: K.muted, valign: 'middle' });
         const st = it.add ? NEW : BASE;
         if (it.words) {
           rect(s, x, y0 + y, iw, h, { fill: K.white, line: st.line, lw: st.lw });
-          text(s, it.label, x + 0.1, y0 + y, LABEL - 0.1, h, { size: 10.5, bold: true, color: it.add ? K.new : K.muted, valign: 'middle' });
-          text(s, pairs(it.words), x + LABEL, y0 + y, iw - LABEL - 0.08, h, { size: 12.5, bold: true, color: K.accent, valign: 'middle', gap: 0, lh: 1.1 });
+          text(s, it.label, x + 0.1, y0 + y, LABEL - 0.1, h, { size: 12, bold: true, color: it.add ? K.new : K.muted, valign: 'middle' });
+          text(s, pairs(it.words), x + LABEL, y0 + y, iw - LABEL - 0.08, h, { size: 14, bold: true, color: K.accent, valign: 'middle', gap: 0, lh: 1.1 });
           return;
         }
         const lines = (typeof it === 'string' ? it : it.t).split('\n');
@@ -761,8 +763,6 @@ function specTable(slide, rows, x, y, w, o = {}) {
     });
     ry += rowH[ri];
   });
-  text(s, '每一期都包含前一期的全部内容，单独拿出来就能用；绿框为本期新增，一框一项。',
-    M, ry + 0.08, CW, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
   console.log(`分期产品：表格到 ${ry.toFixed(2)} 英寸，行高 ${rowH.map((h) => h.toFixed(2)).join(' / ')}`);
 }
 
