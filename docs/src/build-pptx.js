@@ -64,7 +64,7 @@ pres.defineSlideMaster({
   title: 'CONTENT',
   background: { color: K.white },
   objects: [{ placeholder: { options: { name: 'title', type: 'title', x: M, y: 0.35, w: CW, h: 0.6, fontSize: 26, bold: true, color: K.ink, align: 'left', valign: 'middle', margin: 0 }, text: '' } }],
-  slideNumber: { x: SW - 1.0, y: 7.1, w: 0.5, h: 0.28, fontSize: 9, color: K.strong, align: 'right' },
+  slideNumber: { x: SW - 1.0, y: 7.1, w: 0.5, h: 0.28, fontSize: 9, color: K.muted, align: 'right' },
 });
 
 function addSlide(title) {
@@ -275,9 +275,10 @@ function callout(slide, from, end, lines, o = {}) {
   });
 }
 
-// 表格：只画横线。单元格为字符串（支持 **加粗**）、[字符串, 单元格选项]，或几行（字符串或 {t, color, bold, size}；“＋”开头的行标绿，表示新增）
-const RULE = { type: 'solid', pt: 0.75, color: K.line };
-const NONE = { type: 'none' };
+// 表格：外框深色、内线浅色，每格都有边框。单元格为字符串（支持 **加粗**）、[字符串, 单元格选项]，
+// 或几行（字符串或 {t, color, bold, size}；“＋”开头的行标绿，表示新增）
+const GRID = { type: 'solid', pt: 0.75, color: 'A9B4C0' };
+const FRAME = { type: 'solid', pt: 1.25, color: K.edge };
 function table(slide, rows, x, y, w, colW, o = {}) {
   const size = o.size || 11.5;
   const rich = (lines) => lines.flatMap((line, i) => {
@@ -288,7 +289,7 @@ function table(slide, rows, x, y, w, colW, o = {}) {
     if (i < lines.length - 1) rs[rs.length - 1].options.breakLine = true;
     return rs;
   });
-  const mk = (content, opt = {}) => ({ text: content, options: { fontFace: FONT, fontSize: size, color: K.ink, valign: o.valign || 'middle', margin: [0.04, 0.08, 0.04, 0.08], border: [NONE, NONE, RULE, NONE], ...opt } });
+  const mk = (content, opt = {}) => ({ text: content, options: { fontFace: FONT, fontSize: size, color: K.ink, valign: o.valign || 'middle', margin: o.margin || [0.06, 0.1, 0.06, 0.1], ...opt } });
   const cell = (c) => {
     if (Array.isArray(c) && Array.isArray(c[0])) return mk(rich(c[0]), c[1]); // [几行, 单元格选项]
     const lines = Array.isArray(c) && c.every((v) => typeof v === 'string' || (v && typeof v.t === 'string'));
@@ -296,9 +297,20 @@ function table(slide, rows, x, y, w, colW, o = {}) {
     const [t, opt] = Array.isArray(c) ? c : [c];
     return mk(t.includes('**') ? runs(t, { size }) : t, opt);
   };
-  slide.addTable(rows.map((r) => r.map(cell)), { x, y, w, colW, rowH: o.rowH || 0.42, autoPage: false });
+  // 边框：贴着表格外沿的边用深色外框，其余用浅色内线（按 colspan 推算每格所在的列）
+  const data = rows.map((r, ri) => {
+    let ci = 0;
+    return r.map((c) => {
+      const d = cell(c);
+      const span = d.options.colspan || 1;
+      d.options.border = [ri === 0 ? FRAME : GRID, ci + span === colW.length ? FRAME : GRID, ri === rows.length - 1 ? FRAME : GRID, ci === 0 ? FRAME : GRID];
+      ci += span;
+      return d;
+    });
+  });
+  slide.addTable(data, { x, y, w, colW, rowH: o.rowH || 0.42, autoPage: false });
 }
-const HEAD = { bold: true, color: K.muted, fill: { color: K.surface2 } };
+const HEAD = { bold: true, color: K.ink, fill: { color: 'E3E8EE' } };
 
 // 参数表：rows 为 [项目, 要求] 或 {group: '分组名'}
 function specTable(slide, rows, x, y, w, o = {}) {
@@ -432,7 +444,7 @@ function specTable(slide, rows, x, y, w, o = {}) {
 // 上方两路输入（触发、使用前校准得到的个人模型）都向下接入主线
 {
   const s = addSlide('运行机制 · 解码流程');
-  const ws = [1.3, 1.3, 1.3, 1.3, 1.3, 2.45, 1.3];
+  const ws = [1.3, 1.35, 1.3, 1.45, 1.45, 2.45, 1.3];
   const g = (CW - ws.reduce((a, b) => a + b, 0)) / (ws.length - 1);
   const xs = [];
   ws.reduce((x, w) => (xs.push(x), x + w + g), M);
@@ -452,7 +464,11 @@ function specTable(slide, rows, x, y, w, o = {}) {
     ['按触发类型选用：', '是 / 否：2 分类（一期）', '生活需求：4 分类（一期）', '感受表达：4 分类（二期）', '紧急需求：4 分类（三期）',
       '打分：给每一类打分', '判定：最高分够高、且明显领先第二名才输出，否则判不出'],
     ['屏幕显示', '语音播报', '写入使用记录', '判不出时提示再想一次'],
-  ].forEach((lines, i) => text(s, lines, xs[i] + 0.04, my + mh + 0.15, ws[i] - 0.04, 1.3, { size: 9.5, color: K.muted, gap: 2 }));
+  ].forEach((lines, i) => {
+    const dy = my + mh + 0.15, dh = 1.82;
+    rect(s, xs[i], dy, ws[i], dh, { line: 'A9B4C0', lw: 0.75 });
+    text(s, lines, xs[i] + 0.08, dy + 0.07, ws[i] - 0.14, dh - 0.12, { size: 10, gap: 2 });
+  });
 
   // 上方：触发
   const ty = 1.5, th = 0.72;
@@ -469,11 +485,11 @@ function specTable(slide, rows, x, y, w, o = {}) {
   tarrow(s, [[cxOf(5), ty + th], [cxOf(5), my]]);
 
   // 硬件 / 软件分界
-  const by = 5.6;
+  const by = 5.95;
   bracket(s, xs[0], xs[1] + ws[1], by, '头环 + 放大器（硬件）');
   bracket(s, xs[2], xs[6] + ws[6], by, 'PC 端（软件）');
   text(s, '各解码器都是个人模型，用本人校准时采集的数据训练。第二期起，任务态检测器在后台持续分析脑电，发现“在想”时发出触发。',
-    M, 6.25, CW, 0.5, { size: 11, color: K.muted, valign: 'middle' });
+    M, 6.55, CW, 0.4, { size: 11, color: K.muted, valign: 'middle' });
 }
 
 // ───────────────────────── 6 运行机制 · 特征匹配原理 ─────────────────────────
@@ -528,7 +544,7 @@ function specTable(slide, rows, x, y, w, o = {}) {
     ['空域：左额–左颞协方差', ['0.45', c], ['0.20', c], ['0.42', c]],
     ['连接：额–颞相干', ['0.38', c], ['0.22', c], ['0.36', c]],
     [['新样本到模板的距离', b], ['0.6', { ...b, ...c, color: K.accent }], ['2.4', { ...b, ...c }], ['—', c]],
-  ], ex, 1.52, ew, [1.95, 0.91, 0.91, ew - 3.77], { size: 10.5, rowH: 0.42 });
+  ], ex, 1.52, ew, [1.86, 0.94, 0.94, ew - 3.74], { size: 10.5, rowH: 0.42, margin: [0.06, 0.08, 0.06, 0.08] });
   text(s, [
     '**离「是」模板 0.6、离「否」模板 2.4**：足够近，且明显更近 → 解码为“是”',
     '**若两个距离是 1.9 和 2.1**：都不够近，也分不出 → 判不出，提示再想一次',
@@ -550,12 +566,12 @@ function specTable(slide, rows, x, y, w, o = {}) {
     [['任务态检测器', b], '连续脑电，1 秒一窗，每 0.5 秒判一次', '**2 分类**：在想 / 空闲；连续 3 窗为“在想”才触发', '频带能量 + LDA', 'MDM', ['二期', c]],
     [['感受表达解码器', b], '按键后 3 秒脑电', '**4 分类**：每条感受一类，另可判不出', 'MDM', '同生活需求解码器', ['二期', c]],
     [['紧急需求解码器', b], '自动触发后 3 秒脑电', '**4 分类**：每条一类，另可判不出；标准更严，减少误报', 'MDM', '同生活需求解码器', ['三期', c]],
-  ], M, 1.15, CW, [1.6, 2.05, 3.2, 2.25, 2.33, 0.9], { size: 10.5, rowH: [0.38, 0.52, 0.52, 0.52, 0.52, 0.62, 0.52, 0.62] });
+  ], M, 1.15, CW, [1.6, 2.05, 3.2, 2.25, 2.33, 0.9], { size: 11, rowH: [0.42, 0.56, 0.56, 0.56, 0.56, 0.64, 0.56, 0.64] });
   text(s, [
     '**个人模型**：每个解码器都按使用者本人单独训练。校准时每类约 40 次、每次 3 秒；是 / 否约 7 分钟，4 条语句约 13 分钟（含提示与间隔）。',
     '**评估**：交叉验证准确率要明显高于随机水平（2 分类 50%，4 分类 25%），同时统计判不出的比例。',
     '**先传统、后深度**：先用 MDM、LDA 等传统方法（数据少也能训练，快，可解释）；数据积累后再试 EEGNet 等深度模型。',
-  ], M, 5.65, CW, 1.3, { size: 11, gap: 5 });
+  ], M, 5.92, CW, 1.1, { size: 11, gap: 5 });
 }
 
 // ───────────────────────── 8 功能 ─────────────────────────
@@ -600,7 +616,7 @@ function specTable(slide, rows, x, y, w, o = {}) {
   text(s, '使用记录', rx + 0.15, cy0 + 0.1, rw, 0.3, { size: 10.5, bold: true, valign: 'middle' });
   [['10:42', '我渴了'], ['10:15', '是'], ['09:58', '否'], ['09:30', '我想上厕所']].forEach(([t, v], i) => {
     const y = cy0 + 0.5 + i * 0.68;
-    text(s, t, rx + 0.15, y, rw - 0.2, 0.24, { size: 9, color: K.strong, valign: 'middle' });
+    text(s, t, rx + 0.15, y, rw - 0.2, 0.24, { size: 9, color: K.muted, valign: 'middle' });
     text(s, v, rx + 0.15, y + 0.24, rw - 0.2, 0.3, { size: 11, bold: true, valign: 'middle' });
   });
   // 判不出时的提示
@@ -646,7 +662,7 @@ function specTable(slide, rows, x, y, w, o = {}) {
   const hw = 1.35, pw = (CW - hw) / 3;
   const colX = (i) => M + hw + i * pw;
   // 每期重点
-  const hy = 1.15, hh = 0.95;
+  const hy = 1.15, hh = 0.8;
   text(s, '本期重点', M, hy, hw - 0.1, hh, { size: 12, bold: true, valign: 'middle' });
   [
     ['第一期 · V1.0', '照护者按键，能回答是 / 否、说生活需求'],
@@ -658,33 +674,33 @@ function specTable(slide, rows, x, y, w, o = {}) {
     if (i < 2) tarrow(s, [[x + w, hy + hh / 2], [colX(i + 1) + 0.08, hy + hh / 2]]);
   });
 
-  const rowHead = (t) => [t, { bold: true, fill: { color: K.surface2 } }];
-  const keep = (t) => ({ t, color: K.strong, size: 10 });
-  const add = (t) => ({ t: `＋${t}`, color: K.new, bold: true, size: 11.5 });
+  const rowHead = (t, fill = K.surface2, color = K.ink) => [t, { bold: true, fontSize: 12.5, color, fill: { color: fill }, align: 'center', valign: 'middle' }];
+  const keep = (t) => ({ t, color: K.muted, size: 10.5 });
+  const add = (t) => ({ t: `＋${t}`, color: K.new, bold: true, size: 12 });
   // 语料：换成蓝色系（浅蓝底、蓝字），字稍大，每行两句；新增与否看前面的绿色“＋”类别名
   const tint = { fill: { color: 'EEF3FA' } };
-  const said = (color) => ({ size: 12.5, bold: true, color });
+  const said = (color) => ({ size: 13, bold: true, color });
   const pairs = (a, color) => [a.slice(0, 2), a.slice(2)].map((p) => ({ t: p.join('　'), ...said(color) }));
   table(s, [
     [rowHead('物理模块'),
-      ['采集头环、放大器、PC 端、照护按键（两键：「回答」「说需求」）'],
+      ['采集头环、放大器、PC 端', '照护按键：「回答」「说需求」两键'],
       [keep('沿用第一期'), add('照护按键加「说感受」键')],
       [keep('沿用第二期，无新增')]],
     [rowHead('运行机制'),
-      ['触发：照护者按键', '解码：是 / 否解码器（2 分类）、生活需求解码器（4 分类）', '判不出：提示再想一次；生活需求判不出转为逐条问是 / 否'],
+      ['**触发**：照护者按键', '**解码**：是 / 否解码器（2 分类）、生活需求解码器（4 分类）', '**判不出**：提示再想一次；生活需求判不出转为逐条问是 / 否'],
       [keep('沿用第一期'), add('任务态检测器（2 分类）：发现“在想”，提醒照护者按键'), add('感受表达解码器（4 分类）')],
       [keep('沿用第二期'), add('发现“在想”后直接用紧急需求解码器（4 分类）识别，识别出即紧急播报，识别不出再提醒照护者')]],
     [rowHead('搭载功能'),
-      ['信号检查、个人校准、是 / 否应答、生活需求表达、显示与语音播报、使用记录'],
+      ['信号检查、个人校准', '是 / 否应答、生活需求表达', '显示与语音播报、使用记录'],
       [keep('沿用第一期'), add('感受表达'), add('自动发现想表达，提醒照护者')],
       [keep('沿用第二期'), add('紧急需求自动识别，紧急播报')]],
-    [['语料', { bold: true, color: K.accent, fill: { color: K.accentSoft } }],
-      [[{ t: '是 / 否', ...said(K.accent) }, { t: '生活需求：', size: 10, bold: true, color: K.muted }, ...pairs(LIFE, K.accent)], tint],
-      [[keep('沿用第一期'), { t: '＋感受表达：', size: 10, bold: true, color: K.new }, ...pairs(FEELINGS, K.accent)], tint],
-      [[keep('沿用第二期'), { t: '＋紧急需求：', size: 10, bold: true, color: K.new }, ...pairs(URGENT, K.accent)], tint]],
-  ], M, 2.3, CW, [hw, pw, pw, pw], { size: 10.5, rowH: [0.75, 1.25, 0.95, 1.2], valign: 'top' });
+    [rowHead('语料', K.accentSoft, K.accent),
+      [[{ t: '是 / 否', ...said(K.accent) }, { t: '生活需求：', size: 10.5, bold: true, color: K.muted }, ...pairs(LIFE, K.accent)], tint],
+      [[keep('沿用第一期'), { t: '＋感受表达：', size: 10.5, bold: true, color: K.new }, ...pairs(FEELINGS, K.accent)], tint],
+      [[keep('沿用第二期'), { t: '＋紧急需求：', size: 10.5, bold: true, color: K.new }, ...pairs(URGENT, K.accent)], tint]],
+  ], M, 2.12, CW, [hw, pw, pw, pw], { size: 11.5, rowH: [0.78, 1.42, 0.98, 1.3], valign: 'top', margin: [0.08, 0.14, 0.08, 0.14] });
   text(s, '每一期都包含前一期的全部内容，单独拿出来就能用；绿色为本期新增。',
-    M, 6.62, CW, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
+    M, 6.72, CW, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
 }
 
 // ───────────────────────── 写出并写入主题 ─────────────────────────
