@@ -636,12 +636,13 @@ function specTable(slide, rows, x, y, w, o = {}) {
 }
 
 // ───────────────────────── 9 分期产品 ─────────────────────────
-// 每一期都是能单独使用的完整产品：物理模块、运行机制、搭载功能、语料都写全，本期新增的标“＋”
+// 每一期都是能单独使用的完整产品：上面的表写物理模块、运行机制、搭载功能（本期新增的标“＋”），
+// 下面单独一栏用词卡列出各期语料
 {
   const s = addSlide('分期产品');
   const h = (t) => [t, { ...HEAD, align: 'center' }];
   const rowHead = (t) => [t, { bold: true, fill: { color: K.surface2 } }];
-  const [n1, n2, n3] = [LIFE, EMOTIONS, URGENT].map((a) => a.join('、'));
+  const hw = 1.35, pw = (CW - hw) / 3;
   table(s, [
     [h(''), h('第一期（V1.0）'), h('第二期（V2.0）'), h('第三期（V3.0）')],
     [rowHead('物理模块'),
@@ -656,13 +657,35 @@ function specTable(slide, rows, x, y, w, o = {}) {
       ['信号检查、个人校准、是 / 否应答、生活需求表达、显示与语音播报、使用记录'],
       ['第一期全部功能', '＋情绪表达', '＋自动发现想表达，提醒照护者'],
       ['第二期全部功能', '＋紧急需求自动识别，紧急播报（加大音量、重复播报）']],
-    [rowHead('语料'),
-      ['是 / 否', `生活需求：${n1}`],
-      ['第一期全部语料', `＋情绪表达：${n2}`],
-      ['第二期全部语料', `＋紧急需求：${n3}（识别后播报：${URGENT_SAY.join(' / ')}）`]],
-  ], M, 1.15, CW, [1.35, 3.66, 3.66, CW - 1.35 - 7.32], { size: 11, rowH: [0.4, 0.75, 1.45, 1.05, 1.0], valign: 'top' });
+  ], M, 1.15, CW, [hw, pw, pw, pw], { size: 10.5, rowH: [0.36, 0.58, 1.2, 0.8], valign: 'top' });
+
+  // 语料：每期新增的语料用词卡列出
+  const top = 4.3, bot = 6.75;
+  rect(s, M, top, hw, bot - top, { fill: K.surface2 });
+  text(s, '语料', M + 0.08, top + 0.08, hw - 0.1, 0.3, { size: 10.5, bold: true, valign: 'middle' });
+  hline(s, M, bot, CW, { color: K.line });
+  const card = (x, y, w, hgt, lines) => box(s, x, y, w, hgt, lines, { kind: 'solid', size: 15, subSize: 9.5, r: 0.04, margin: 2 });
+  const cx = (i) => M + hw + i * pw + 0.2, cw = pw - 0.4, gw = (cw - 0.12) / 2;
+  const grid = (i, words, says) => words.forEach((w, k) => {
+    const lines = says ? [w, { t: `播报：${says[k]}`, sub: true }] : [w];
+    card(cx(i) + (k % 2) * (gw + 0.12), 5.3 + Math.floor(k / 2) * 0.7, gw, 0.6, lines);
+  });
+  const label = (i, t, y, color) => text(s, t, cx(i), y, cw, 0.3, { size: 12, bold: true, color, valign: 'middle' });
+  // 第一期：是 / 否 + 生活需求
+  label(0, '是 / 否 · 2 分类', 4.47, K.accent);
+  ['是', '否'].forEach((t, k) => card(cx(0) + 1.75 + k * 0.72, 4.43, 0.6, 0.38, [{ t, size: 14 }]));
+  label(0, '生活需求 · 4 分类', 4.95, K.accent);
+  grid(0, LIFE);
+  // 第二、三期：沿用前一期，新增一类
+  label(1, '沿用第一期全部语料', 4.47, K.muted);
+  label(1, '＋情绪表达 · 4 分类', 4.95, K.new);
+  grid(1, EMOTIONS);
+  label(2, '沿用第二期全部语料', 4.47, K.muted);
+  label(2, '＋紧急需求 · 4 分类', 4.95, K.new);
+  grid(2, URGENT, URGENT_SAY);
+
   text(s, '“＋”为本期新增。每一期都包含前一期的全部内容，单独拿出来就能用；三期的头环、放大器和 PC 端相同。',
-    M, 6.05, CW, 0.6, { size: 11, color: K.muted });
+    M, 6.82, CW, 0.3, { size: 10, color: K.muted, valign: 'middle' });
 }
 
 // ───────────────────────── 写出并写入主题 ─────────────────────────
