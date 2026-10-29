@@ -12,7 +12,7 @@
 
 修改内容时只改 `docs/src/` 下的源文件：
 
-- `build-pptx.js`：PPT 各页内容、参数表与版式；各期语料在文件开头（`LIFE` 生活需求、`EMOTIONS` 情绪表达、`URGENT` 紧急需求）
+- `build-pptx.js`：PPT 各页内容、参数表与版式；各期语料在文件开头（`LIFE` 生活需求、`FEELINGS` 感受表达、`URGENT` 紧急需求）
 - `product/scenes.mjs`：采集头环、电极单元、放大器、PC 端、照护按键和整机的三维模型（three.js），以及标注点
 - `content.js`：五期语料与紧急等级（`PHASES`）、参考文献（`REFS`；正文用 `[@key]` 引用，编号按首次出现顺序自动生成）
 - `screens.js`：界面设计稿（床旁显示屏等，HTML/CSS 绘制）

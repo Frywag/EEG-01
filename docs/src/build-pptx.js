@@ -21,10 +21,9 @@ const DECK = {
 
 // 各期语料（每个解码器均为 4 分类）
 const LIFE = ['我身体不舒服', '我想上厕所', '我渴了', '我饿了']; // 第一期 · 生活需求
-const EMOTIONS = ['反胃', '酸痛', '麻木', '发冷']; // 第二期 · 情绪表达
-// 第三期 · 紧急需求：使用者想关键词（字数、读音、意思各不相同），识别后播报整句
-const URGENT = ['快来人', '喘不过气', '吸痰', '痛'];
-const URGENT_SAY = ['快来人！', '我呼吸困难', '我要吸痰', '我很痛！'];
+const FEELINGS = ['我想吐', '我浑身酸痛', '我身体麻了', '我好冷']; // 第二期 · 感受表达
+// 第三期 · 紧急需求：开头各不相同，便于区分
+const URGENT = ['快来人！', '喘不上气了', '要吸痰', '好痛！'];
 
 // 配色取自 theme.js（浅色），十六进制不带 #
 const K = {
@@ -276,19 +275,21 @@ function callout(slide, from, end, lines, o = {}) {
   });
 }
 
-// 表格：只画横线。单元格为字符串（支持 **加粗**）、[字符串, 单元格选项]，或几行字符串（“＋”开头的行标绿，表示新增）
+// 表格：只画横线。单元格为字符串（支持 **加粗**）、[字符串, 单元格选项]，或几行（字符串或 {t, color, bold, size}；“＋”开头的行标绿，表示新增）
 const RULE = { type: 'solid', pt: 0.75, color: K.line };
 const NONE = { type: 'none' };
 function table(slide, rows, x, y, w, colW, o = {}) {
   const size = o.size || 11.5;
-  const rich = (lines) => lines.flatMap((l, i) => {
-    const rs = runs(l, { size, color: l.startsWith('＋') ? K.new : K.ink, boldColor: l.startsWith('＋') ? K.new : K.ink });
+  const rich = (lines) => lines.flatMap((line, i) => {
+    const d = typeof line === 'string' ? { t: line } : line;
+    const green = d.t.startsWith('＋');
+    const rs = runs(d.t, { size: d.size || size, color: d.color || (green ? K.new : K.ink), bold: d.bold, boldColor: d.color || (green ? K.new : K.ink) });
     rs.forEach((r) => (r.options.paraSpaceAfter = 3));
     if (i < lines.length - 1) rs[rs.length - 1].options.breakLine = true;
     return rs;
   });
   const cell = (c) => {
-    const lines = Array.isArray(c) && c.every((v) => typeof v === 'string');
+    const lines = Array.isArray(c) && c.every((v) => typeof v === 'string' || (v && typeof v.t === 'string'));
     const [t, opt = {}] = Array.isArray(c) && !lines ? c : [c];
     const content = lines ? rich(c) : t.includes('**') ? runs(t, { size }) : t;
     return { text: content, options: { fontFace: FONT, fontSize: size, color: K.ink, valign: o.valign || 'middle', margin: [0.04, 0.08, 0.04, 0.08], border: [NONE, NONE, RULE, NONE], ...opt } };
@@ -446,7 +447,7 @@ function specTable(slide, rows, x, y, w, o = {}) {
     ['按触发时刻截取', '取提示音后 3 秒'],
     ['0.5–100 Hz 带通滤波', '50 Hz 陷波', 'ICA 去眼电、肌电', '共平均参考', '剔除接触不良的电极'],
     ['时域：幅值、方差', '频域：δ θ α β γ 能量', '时频：小波系数', '空域：协方差矩阵', '电极间连接：相干'],
-    ['按触发类型选用：', '是 / 否：2 分类（一期）', '生活需求：4 分类（一期）', '情绪表达：4 分类（二期）', '紧急需求：4 分类（三期）',
+    ['按触发类型选用：', '是 / 否：2 分类（一期）', '生活需求：4 分类（一期）', '感受表达：4 分类（二期）', '紧急需求：4 分类（三期）',
       '打分：给每一类打分', '判定：最高分够高、且明显领先第二名才输出，否则判不出'],
     ['屏幕显示', '语音播报', '写入使用记录', '判不出时提示再想一次'],
   ].forEach((lines, i) => text(s, lines, xs[i] + 0.04, my + mh + 0.15, ws[i] - 0.04, 1.3, { size: 9.5, color: K.muted, gap: 2 }));
@@ -509,7 +510,7 @@ function specTable(slide, rows, x, y, w, o = {}) {
   ], M + 0.15, 4.68, lw - 0.3, 1.05, { size: 11, gap: 2 });
   text(s, [
     '**对应的算法**：线性判别分析（LDA）用多域特征指标，按马氏距离比远近；黎曼最小距离分类（MDM）以电极间协方差矩阵为特征，模板是每类协方差矩阵的平均，按黎曼距离比远近。',
-    '生活需求、情绪表达、紧急需求解码器做法相同，只是各有 4 个模板，找最近的那个。',
+    '生活需求、感受表达、紧急需求解码器做法相同，只是各有 4 个模板，找最近的那个。',
   ], M, 5.92, lw, 1.0, { size: 10.5, color: K.ink, gap: 3 });
 
   // 右：数值示例
@@ -545,7 +546,7 @@ function specTable(slide, rows, x, y, w, o = {}) {
     [['是 / 否解码器', b], '按键后 3 秒脑电', '**2 分类**：是 / 否，另可判不出', '黎曼最小距离分类（MDM）', '多域特征 + LDA；EEGNet', ['一期', c]],
     [['生活需求解码器', b], '按键后 3 秒脑电', '**4 分类**：每条生活需求一类，另可判不出', 'MDM', '切空间特征 + 逻辑回归 / SVM；EEGNet', ['一期', c]],
     [['任务态检测器', b], '连续脑电，1 秒一窗，每 0.5 秒判一次', '**2 分类**：在想 / 空闲；连续 3 窗为“在想”才触发', '频带能量 + LDA', 'MDM', ['二期', c]],
-    [['情绪表达解码器', b], '按键后 3 秒脑电', '**4 分类**：每个词一类，另可判不出', 'MDM', '同生活需求解码器', ['二期', c]],
+    [['感受表达解码器', b], '按键后 3 秒脑电', '**4 分类**：每条感受一类，另可判不出', 'MDM', '同生活需求解码器', ['二期', c]],
     [['紧急需求解码器', b], '自动触发后 3 秒脑电', '**4 分类**：每条一类，另可判不出；标准更严，减少误报', 'MDM', '同生活需求解码器', ['三期', c]],
   ], M, 1.15, CW, [1.6, 2.05, 3.2, 2.25, 2.33, 0.9], { size: 10.5, rowH: [0.38, 0.52, 0.52, 0.52, 0.52, 0.62, 0.52, 0.62] });
   text(s, [
@@ -632,60 +633,52 @@ function specTable(slide, rows, x, y, w, o = {}) {
     text(s, t, lx + 0.42, y, lw - 0.42, 0.34, { size: 13, bold: true, valign: 'middle' });
     text(s, d, lx + 0.42, y + 0.33, lw - 0.42, 0.36, { size: 10.5, color: K.muted, valign: 'top' });
   });
-  box(s, lx, 6.35, lw, 0.5, [{ t: '二期起：情绪表达、自动发现想表达；三期：紧急需求自动识别', size: 11, color: K.new }], { kind: 'user', margin: 6 });
+  box(s, lx, 6.35, lw, 0.5, [{ t: '二期起：感受表达、自动发现想表达；三期：紧急需求自动识别', size: 11, color: K.new }], { kind: 'user', margin: 6 });
 }
 
 // ───────────────────────── 9 分期产品 ─────────────────────────
-// 每一期都是能单独使用的完整产品：上面的表写物理模块、运行机制、搭载功能（本期新增的标“＋”），
-// 下面单独一栏用词卡列出各期语料
+// 每一期都是能单独使用的完整产品。上方一排写每期重点，表里第一期写全，第二、三期只写本期新增（标“＋”），
+// 沿用的部分用灰字带过，让每一期的发展一眼看出来
 {
   const s = addSlide('分期产品');
-  const h = (t) => [t, { ...HEAD, align: 'center' }];
-  const rowHead = (t) => [t, { bold: true, fill: { color: K.surface2 } }];
   const hw = 1.35, pw = (CW - hw) / 3;
+  const colX = (i) => M + hw + i * pw;
+  // 每期重点
+  const hy = 1.15, hh = 0.95;
+  text(s, '本期重点', M, hy, hw - 0.1, hh, { size: 12, bold: true, valign: 'middle' });
+  [
+    ['第一期 · V1.0', '照护者按键，能回答是 / 否、说生活需求'],
+    ['第二期 · V2.0', '系统能发现使用者“在想”，新增感受表达'],
+    ['第三期 · V3.0', '紧急需求自动识别，不用等照护者'],
+  ].forEach(([t, d], i) => {
+    const x = colX(i) + 0.08, w = pw - 0.4;
+    tbox(s, x, hy, w, hh, [{ t, size: 13, color: K.accent }, { t: d, size: 11.5, bold: true, color: i ? K.new : K.ink }]);
+    if (i < 2) tarrow(s, [[x + w, hy + hh / 2], [colX(i + 1) + 0.08, hy + hh / 2]]);
+  });
+
+  const rowHead = (t) => [t, { bold: true, fill: { color: K.surface2 } }];
+  const keep = (t) => ({ t, color: K.strong, size: 10 });
+  const add = (t) => ({ t: `＋${t}`, color: K.new, bold: true, size: 11.5 });
   table(s, [
-    [h(''), h('第一期（V1.0）'), h('第二期（V2.0）'), h('第三期（V3.0）')],
     [rowHead('物理模块'),
       ['采集头环、放大器、PC 端、照护按键（两键：「回答」「说需求」）'],
-      ['同第一期', '＋照护按键加「说感受」键'],
-      ['同第二期']],
+      [keep('沿用第一期'), add('照护按键加「说感受」键')],
+      [keep('沿用第二期，无新增')]],
     [rowHead('运行机制'),
-      ['触发：照护者按键', '解码：是 / 否解码器（2 分类）；生活需求解码器（4 分类）', '判不出：提示再想一次；生活需求判不出转为逐条问是 / 否'],
-      ['同第一期，另外：', '＋任务态检测器（2 分类）发现“在想”，提醒照护者按键', '＋情绪表达解码器（4 分类）'],
-      ['同第二期，另外：', '＋发现“在想”后直接用紧急需求解码器（4 分类）识别：识别出即紧急播报，识别不出则提醒照护者']],
+      ['触发：照护者按键', '解码：是 / 否解码器（2 分类）、生活需求解码器（4 分类）', '判不出：提示再想一次；生活需求判不出转为逐条问是 / 否'],
+      [keep('沿用第一期'), add('任务态检测器（2 分类）：发现“在想”，提醒照护者按键'), add('感受表达解码器（4 分类）')],
+      [keep('沿用第二期'), add('发现“在想”后直接用紧急需求解码器（4 分类）识别，识别出即紧急播报，识别不出再提醒照护者')]],
     [rowHead('搭载功能'),
       ['信号检查、个人校准、是 / 否应答、生活需求表达、显示与语音播报、使用记录'],
-      ['第一期全部功能', '＋情绪表达', '＋自动发现想表达，提醒照护者'],
-      ['第二期全部功能', '＋紧急需求自动识别，紧急播报（加大音量、重复播报）']],
-  ], M, 1.15, CW, [hw, pw, pw, pw], { size: 10.5, rowH: [0.36, 0.58, 1.2, 0.8], valign: 'top' });
-
-  // 语料：每期新增的语料用词卡列出
-  const top = 4.3, bot = 6.75;
-  rect(s, M, top, hw, bot - top, { fill: K.surface2 });
-  text(s, '语料', M + 0.08, top + 0.08, hw - 0.1, 0.3, { size: 10.5, bold: true, valign: 'middle' });
-  hline(s, M, bot, CW, { color: K.line });
-  const card = (x, y, w, hgt, lines) => box(s, x, y, w, hgt, lines, { kind: 'solid', size: 15, subSize: 9.5, r: 0.04, margin: 2 });
-  const cx = (i) => M + hw + i * pw + 0.2, cw = pw - 0.4, gw = (cw - 0.12) / 2;
-  const grid = (i, words, says) => words.forEach((w, k) => {
-    const lines = says ? [w, { t: `播报：${says[k]}`, sub: true }] : [w];
-    card(cx(i) + (k % 2) * (gw + 0.12), 5.3 + Math.floor(k / 2) * 0.7, gw, 0.6, lines);
-  });
-  const label = (i, t, y, color) => text(s, t, cx(i), y, cw, 0.3, { size: 12, bold: true, color, valign: 'middle' });
-  // 第一期：是 / 否 + 生活需求
-  label(0, '是 / 否 · 2 分类', 4.47, K.accent);
-  ['是', '否'].forEach((t, k) => card(cx(0) + 1.75 + k * 0.72, 4.43, 0.6, 0.38, [{ t, size: 14 }]));
-  label(0, '生活需求 · 4 分类', 4.95, K.accent);
-  grid(0, LIFE);
-  // 第二、三期：沿用前一期，新增一类
-  label(1, '沿用第一期全部语料', 4.47, K.muted);
-  label(1, '＋情绪表达 · 4 分类', 4.95, K.new);
-  grid(1, EMOTIONS);
-  label(2, '沿用第二期全部语料', 4.47, K.muted);
-  label(2, '＋紧急需求 · 4 分类', 4.95, K.new);
-  grid(2, URGENT, URGENT_SAY);
-
-  text(s, '“＋”为本期新增。每一期都包含前一期的全部内容，单独拿出来就能用；三期的头环、放大器和 PC 端相同。',
-    M, 6.82, CW, 0.3, { size: 10, color: K.muted, valign: 'middle' });
+      [keep('沿用第一期'), add('感受表达'), add('自动发现想表达，提醒照护者')],
+      [keep('沿用第二期'), add('紧急需求自动识别，紧急播报')]],
+    [rowHead('语料'),
+      ['是 / 否', '生活需求：', LIFE.join('、')],
+      [keep('沿用第一期'), add(`感受表达：${FEELINGS.join('、')}`)],
+      [keep('沿用第二期'), add(`紧急需求：${URGENT.join('、')}`)]],
+  ], M, 2.3, CW, [hw, pw, pw, pw], { size: 10.5, rowH: [0.75, 1.3, 0.95, 0.95], valign: 'top' });
+  text(s, '每一期都包含前一期的全部内容，单独拿出来就能用；绿色为本期新增。',
+    M, 6.62, CW, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
 }
 
 // ───────────────────────── 写出并写入主题 ─────────────────────────
