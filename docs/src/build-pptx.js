@@ -288,11 +288,13 @@ function table(slide, rows, x, y, w, colW, o = {}) {
     if (i < lines.length - 1) rs[rs.length - 1].options.breakLine = true;
     return rs;
   });
+  const mk = (content, opt = {}) => ({ text: content, options: { fontFace: FONT, fontSize: size, color: K.ink, valign: o.valign || 'middle', margin: [0.04, 0.08, 0.04, 0.08], border: [NONE, NONE, RULE, NONE], ...opt } });
   const cell = (c) => {
+    if (Array.isArray(c) && Array.isArray(c[0])) return mk(rich(c[0]), c[1]); // [几行, 单元格选项]
     const lines = Array.isArray(c) && c.every((v) => typeof v === 'string' || (v && typeof v.t === 'string'));
-    const [t, opt = {}] = Array.isArray(c) && !lines ? c : [c];
-    const content = lines ? rich(c) : t.includes('**') ? runs(t, { size }) : t;
-    return { text: content, options: { fontFace: FONT, fontSize: size, color: K.ink, valign: o.valign || 'middle', margin: [0.04, 0.08, 0.04, 0.08], border: [NONE, NONE, RULE, NONE], ...opt } };
+    if (lines) return mk(rich(c));
+    const [t, opt] = Array.isArray(c) ? c : [c];
+    return mk(t.includes('**') ? runs(t, { size }) : t, opt);
   };
   slide.addTable(rows.map((r) => r.map(cell)), { x, y, w, colW, rowH: o.rowH || 0.42, autoPage: false });
 }
@@ -659,6 +661,10 @@ function specTable(slide, rows, x, y, w, o = {}) {
   const rowHead = (t) => [t, { bold: true, fill: { color: K.surface2 } }];
   const keep = (t) => ({ t, color: K.strong, size: 10 });
   const add = (t) => ({ t: `＋${t}`, color: K.new, bold: true, size: 11.5 });
+  // 语料：底色稍浅、字稍大，每行两句
+  const tint = { fill: { color: 'F2F6FB' } };
+  const said = (color) => ({ size: 12.5, bold: true, color });
+  const pairs = (a, color) => [a.slice(0, 2), a.slice(2)].map((p) => ({ t: p.join('　'), ...said(color) }));
   table(s, [
     [rowHead('物理模块'),
       ['采集头环、放大器、PC 端、照护按键（两键：「回答」「说需求」）'],
@@ -673,10 +679,10 @@ function specTable(slide, rows, x, y, w, o = {}) {
       [keep('沿用第一期'), add('感受表达'), add('自动发现想表达，提醒照护者')],
       [keep('沿用第二期'), add('紧急需求自动识别，紧急播报')]],
     [rowHead('语料'),
-      ['是 / 否', '生活需求：', LIFE.join('、')],
-      [keep('沿用第一期'), add(`感受表达：${FEELINGS.join('、')}`)],
-      [keep('沿用第二期'), add(`紧急需求：${URGENT.join('、')}`)]],
-  ], M, 2.3, CW, [hw, pw, pw, pw], { size: 10.5, rowH: [0.75, 1.3, 0.95, 0.95], valign: 'top' });
+      [[{ t: '是 / 否', ...said(K.ink) }, { t: '生活需求：', size: 10, bold: true, color: K.muted }, ...pairs(LIFE, K.ink)], tint],
+      [[keep('沿用第一期'), { t: '＋感受表达：', size: 10, bold: true, color: K.new }, ...pairs(FEELINGS, K.new)], tint],
+      [[keep('沿用第二期'), { t: '＋紧急需求：', size: 10, bold: true, color: K.new }, ...pairs(URGENT, K.new)], tint]],
+  ], M, 2.3, CW, [hw, pw, pw, pw], { size: 10.5, rowH: [0.75, 1.25, 0.95, 1.2], valign: 'top' });
   text(s, '每一期都包含前一期的全部内容，单独拿出来就能用；绿色为本期新增。',
     M, 6.62, CW, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
 }
