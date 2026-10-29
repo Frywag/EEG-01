@@ -425,18 +425,18 @@ function specTable(slide, rows, x, y, w, o = {}) {
 }
 
 // ───────────────────────── 5 运行机制 · 解码流程 ─────────────────────────
-// 主线从左到右：采集 → 截取 → 预处理 → 特征提取 → 解码器 → 判定 → 输出；
+// 主线从左到右：采集 → 截取 → 预处理 → 特征提取 → 解码器（打分 + 判定）→ 输出；
 // 上方两路输入（触发、使用前校准得到的个人模型）都向下接入主线
 {
   const s = addSlide('运行机制 · 解码流程');
-  const ws = [1.2, 1.2, 1.2, 1.2, 1.2, 1.95, 1.2, 1.2];
+  const ws = [1.3, 1.3, 1.3, 1.3, 1.3, 2.45, 1.3];
   const g = (CW - ws.reduce((a, b) => a + b, 0)) / (ws.length - 1);
   const xs = [];
   ws.reduce((x, w) => (xs.push(x), x + w + g), M);
   const cxOf = (i) => xs[i] + ws[i] / 2;
   const my = 2.8, mh = 0.75, mid = my + mh / 2;
-  ['采集头环', '放大器', '截取片段', '预处理', '特征提取', '解码器', '判定', '输出'].forEach((t, i) => {
-    tbox(s, xs[i], my, ws[i], mh, [t], { size: 12.5 });
+  [['采集头环'], ['放大器'], ['截取片段'], ['预处理'], ['特征提取'], ['解码器', { t: '打分 + 判定', sub: true }], ['输出']].forEach((t, i) => {
+    tbox(s, xs[i], my, ws[i], mh, t, { size: 12.5, subSize: 10 });
     if (i < ws.length - 1) tarrow(s, [[xs[i] + ws[i], mid], [xs[i + 1], mid]]);
   });
   // 每一步的做法
@@ -446,8 +446,8 @@ function specTable(slide, rows, x, y, w, o = {}) {
     ['按触发时刻截取', '取提示音后 3 秒'],
     ['0.5–100 Hz 带通滤波', '50 Hz 陷波', 'ICA 去眼电、肌电', '共平均参考', '剔除接触不良的电极'],
     ['时域：幅值、方差', '频域：δ θ α β γ 能量', '时频：小波系数', '空域：协方差矩阵', '电极间连接：相干'],
-    ['按触发类型选用：', '是 / 否：2 分类（一期）', '生活需求：4 分类（一期）', '情绪表达：4 分类（二期）', '紧急需求：4 分类（三期）'],
-    ['最高分 ≥ 设定标准，', '且领先第二名足够多：', '输出这一类；', '否则判不出'],
+    ['按触发类型选用：', '是 / 否：2 分类（一期）', '生活需求：4 分类（一期）', '情绪表达：4 分类（二期）', '紧急需求：4 分类（三期）',
+      '打分：给每一类打分', '判定：最高分够高、且明显领先第二名才输出，否则判不出'],
     ['屏幕显示', '语音播报', '写入使用记录', '判不出时提示再想一次'],
   ].forEach((lines, i) => text(s, lines, xs[i] + 0.04, my + mh + 0.15, ws[i] - 0.04, 1.3, { size: 9.5, color: K.muted, gap: 2 }));
 
@@ -466,9 +466,9 @@ function specTable(slide, rows, x, y, w, o = {}) {
   tarrow(s, [[cxOf(5), ty + th], [cxOf(5), my]]);
 
   // 硬件 / 软件分界
-  const by = 5.45;
+  const by = 5.6;
   bracket(s, xs[0], xs[1] + ws[1], by, '头环 + 放大器（硬件）');
-  bracket(s, xs[2], xs[7] + ws[7], by, 'PC 端（软件）');
+  bracket(s, xs[2], xs[6] + ws[6], by, 'PC 端（软件）');
   text(s, '各解码器都是个人模型，用本人校准时采集的数据训练。第二期起，任务态检测器在后台持续分析脑电，发现“在想”时发出触发。',
     M, 6.25, CW, 0.5, { size: 11, color: K.muted, valign: 'middle' });
 }
@@ -493,6 +493,8 @@ function specTable(slide, rows, x, y, w, o = {}) {
   tbox(s, cx[1], r3, cw[1], r3h, ['提取特征指标']);
   tbox(s, cx[2], r3, cw[2], r3h, ['和两个模板', '比距离']);
   tbox(s, cx[3], r3, cw[3], r3h, ['判定']);
+  rect(s, cx[2] - 0.1, r3 - 0.3, cx[3] + cw[3] - cx[2] + 0.2, r3h + 0.4, { line: T.line, lw: 0.75, dash: 'dash' });
+  text(s, '解码器', cx[2] - 0.02, r3 - 0.29, 0.8, 0.26, { size: 10, bold: true, color: K.muted, valign: 'middle' });
   [0, 1, 2].forEach((i) => tarrow(s, [[cx[i] + cw[i], r3 + r3h / 2], [cx[i + 1], r3 + r3h / 2]]));
   tarrow(s, [[cx[2] + cw[2] / 2, r1 + tplH], [cx[2] + cw[2] / 2, r3]]);
 
