@@ -655,14 +655,14 @@ function specTable(slide, rows, x, y, w, o = {}) {
 }
 
 // ───────────────────────── 9 分期产品 ─────────────────────────
-// 每一期都是能单独使用的完整产品。上方一排写每期重点，表里第一期写全，第二、三期只写本期新增（标“＋”），
-// 沿用的部分用灰字带过，让每一期的发展一眼看出来
+// 每一期都是能单独使用的完整产品。上方一排写每期重点；表里每一项单独一个框：第一期写全（灰框），
+// 第二、三期只列本期新增（绿框，标“＋”），沿用的部分用一行灰字带过，每期加了几项一数便知
 {
   const s = addSlide('分期产品');
   const hw = 1.35, pw = (CW - hw) / 3;
   const colX = (i) => M + hw + i * pw;
   // 每期重点
-  const hy = 1.15, hh = 0.8;
+  const hy = 1.1, hh = 0.66;
   text(s, '本期重点', M, hy, hw - 0.1, hh, { size: 12, bold: true, valign: 'middle' });
   [
     ['第一期 · V1.0', '照护者按键，能回答是 / 否、说生活需求'],
@@ -674,33 +674,96 @@ function specTable(slide, rows, x, y, w, o = {}) {
     if (i < 2) tarrow(s, [[x + w, hy + hh / 2], [colX(i + 1) + 0.08, hy + hh / 2]]);
   });
 
-  const rowHead = (t, fill = K.surface2, color = K.ink) => [t, { bold: true, fontSize: 12.5, color, fill: { color: fill }, align: 'center', valign: 'middle' }];
-  const keep = (t) => ({ t, color: K.muted, size: 10.5 });
-  const add = (t) => ({ t: `＋${t}`, color: K.new, bold: true, size: 12 });
-  // 语料：换成蓝色系（浅蓝底、蓝字），字稍大，每行两句；新增与否看前面的绿色“＋”类别名
+  // 每格是几排，每排几项（同排的项等宽并列）。项为字符串（第一期，\n 处换行）、add()（本期新增）、
+  // corpus()（语料：左边类别，右边语句）；keep() 是沿用说明，只写灰字不加框
+  const keep = (t) => ({ keep: t });
+  const add = (t) => ({ t: `＋${t}`, add: true });
+  const corpus = (label, words, isNew) => ({ label, words, add: isNew });
+  const grid = [
+    ['物理模块', [
+      [['采集头环', '放大器', 'PC 端'], ['照护按键：「回答」「说需求」两键']],
+      [[keep('沿用第一期')], [add('照护按键加「说感受」键')]],
+      [[keep('沿用第二期，无新增')]],
+    ]],
+    ['运行机制', [
+      [['触发：照护者按键'], ['是 / 否解码器\n（2 分类）', '生活需求解码器\n（4 分类）'], ['判不出：提示再想一次\n生活需求判不出时，改为逐条问是 / 否']],
+      [[keep('沿用第一期')], [add('任务态检测器（2 分类）\n发现“在想”，提醒照护者按键')], [add('感受表达解码器（4 分类）')]],
+      [[keep('沿用第二期')], [add('发现“在想”后直接识别\n识别出即紧急播报，识别不出再提醒照护者')], [add('紧急需求解码器（4 分类）')]],
+    ]],
+    ['搭载功能', [
+      [['信号检查', '个人校准'], ['是 / 否应答', '生活需求表达'], ['显示与语音播报', '使用记录']],
+      [[keep('沿用第一期')], [add('感受表达')], [add('自动发现想表达，提醒照护者')]],
+      [[keep('沿用第二期')], [add('紧急需求自动识别，紧急播报')]],
+    ]],
+    ['语料', [
+      [[corpus('是 / 否', ['是', '否'])], [corpus('生活需求', LIFE)]],
+      [[keep('沿用第一期')], [corpus('＋感受表达', FEELINGS, true)]],
+      [[keep('沿用第二期')], [corpus('＋紧急需求', URGENT, true)]],
+    ]],
+  ];
+
+  // 尺寸：先按字数估出每项的高度，再定每行行高
+  const PAD = 0.08, GAP = 0.06, SIZE = 11.5, LABEL = 1.05;
+  const cw = pw - 2 * PAD;
+  const pairs = (a) => (a.length > 2 ? [a.slice(0, 2), a.slice(2)] : [a]).map((p) => p.join('　'));
+  const itemH = (it, w) => {
+    if (it.keep) return 0.2;
+    if (it.words) return 0.1 + pairs(it.words).length * 0.24;
+    const t = typeof it === 'string' ? it : it.t;
+    const n = t.split('\n').reduce((sum, l) => sum + Math.ceil((textWidth(l, SIZE) * 1.06) / (w - 0.14)), 0);
+    return 0.1 + n * 0.2;
+  };
+  const layout = (rows) => {
+    let y = 0;
+    const out = rows.map((items) => {
+      const iw = (cw - (items.length - 1) * GAP) / items.length;
+      const h = Math.max(...items.map((it) => itemH(it, iw)));
+      const r = { y, h, iw, items };
+      y += h + GAP;
+      return r;
+    });
+    return { rows: out, h: y - GAP };
+  };
+  const laid = grid.map(([, cells]) => cells.map(layout));
+  const rowH = laid.map((cells) => Math.max(...cells.map((c) => c.h)) + 2 * PAD);
+
+  // 底表：只有行名和边框，各项画在上面
+  const gy = hy + hh + 0.16;
   const tint = { fill: { color: 'EEF3FA' } };
-  const said = (color) => ({ size: 13, bold: true, color });
-  const pairs = (a, color) => [a.slice(0, 2), a.slice(2)].map((p) => ({ t: p.join('　'), ...said(color) }));
-  table(s, [
-    [rowHead('物理模块'),
-      ['采集头环、放大器、PC 端', '照护按键：「回答」「说需求」两键'],
-      [keep('沿用第一期'), add('照护按键加「说感受」键')],
-      [keep('沿用第二期，无新增')]],
-    [rowHead('运行机制'),
-      ['**触发**：照护者按键', '**解码**：是 / 否解码器（2 分类）、生活需求解码器（4 分类）', '**判不出**：提示再想一次；生活需求判不出转为逐条问是 / 否'],
-      [keep('沿用第一期'), add('任务态检测器（2 分类）：发现“在想”，提醒照护者按键'), add('感受表达解码器（4 分类）')],
-      [keep('沿用第二期'), add('发现“在想”后直接用紧急需求解码器（4 分类）识别，识别出即紧急播报，识别不出再提醒照护者')]],
-    [rowHead('搭载功能'),
-      ['信号检查、个人校准', '是 / 否应答、生活需求表达', '显示与语音播报、使用记录'],
-      [keep('沿用第一期'), add('感受表达'), add('自动发现想表达，提醒照护者')],
-      [keep('沿用第二期'), add('紧急需求自动识别，紧急播报')]],
-    [rowHead('语料', K.accentSoft, K.accent),
-      [[{ t: '是 / 否', ...said(K.accent) }, { t: '生活需求：', size: 10.5, bold: true, color: K.muted }, ...pairs(LIFE, K.accent)], tint],
-      [[keep('沿用第一期'), { t: '＋感受表达：', size: 10.5, bold: true, color: K.new }, ...pairs(FEELINGS, K.accent)], tint],
-      [[keep('沿用第二期'), { t: '＋紧急需求：', size: 10.5, bold: true, color: K.new }, ...pairs(URGENT, K.accent)], tint]],
-  ], M, 2.12, CW, [hw, pw, pw, pw], { size: 11.5, rowH: [0.78, 1.42, 0.98, 1.3], valign: 'top', margin: [0.08, 0.14, 0.08, 0.14] });
-  text(s, '每一期都包含前一期的全部内容，单独拿出来就能用；绿色为本期新增。',
-    M, 6.72, CW, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
+  const rowHead = (t, fill = K.surface2, color = K.ink) => [t, { bold: true, fontSize: 12.5, color, fill: { color: fill }, align: 'center' }];
+  table(s, grid.map(([name], ri) => {
+    const isCorpus = name === '语料';
+    return [isCorpus ? rowHead(name, K.accentSoft, K.accent) : rowHead(name), ...[0, 1, 2].map(() => ['', isCorpus ? tint : {}])];
+  }), M, gy, CW, [hw, pw, pw, pw], { rowH });
+
+  const BASE = { fill: K.white, line: '7F8B99', lw: 0.75, color: K.ink, bold: false };
+  const NEW = { fill: 'EAF6F0', line: K.new, lw: 1, color: K.new, bold: true };
+  let ry = gy;
+  laid.forEach((cells, ri) => {
+    cells.forEach((cell, ci) => {
+      const x0 = colX(ci) + PAD, y0 = ry + PAD;
+      cell.rows.forEach(({ y, h, iw, items }) => items.forEach((it, k) => {
+        const x = x0 + k * (iw + GAP);
+        if (it.keep) return text(s, it.keep, x, y0 + y, iw, h, { size: 10.5, color: K.muted, valign: 'middle' });
+        const st = it.add ? NEW : BASE;
+        if (it.words) {
+          rect(s, x, y0 + y, iw, h, { fill: K.white, line: st.line, lw: st.lw });
+          text(s, it.label, x + 0.1, y0 + y, LABEL - 0.1, h, { size: 10.5, bold: true, color: it.add ? K.new : K.muted, valign: 'middle' });
+          text(s, pairs(it.words), x + LABEL, y0 + y, iw - LABEL - 0.08, h, { size: 12.5, bold: true, color: K.accent, valign: 'middle', gap: 0, lh: 1.1 });
+          return;
+        }
+        const lines = (typeof it === 'string' ? it : it.t).split('\n');
+        s.addText(lines.map((l, i) => ({ text: l, options: { breakLine: i < lines.length - 1 } })), {
+          shape: pres.shapes.RECTANGLE, x, y: y0 + y, w: iw, h, fill: { color: st.fill }, line: { color: st.line, width: st.lw },
+          fontFace: FONT, fontSize: SIZE, color: st.color, bold: st.bold, align: 'left', valign: 'middle', margin: 5, lineSpacingMultiple: 1.05,
+        });
+      }));
+    });
+    ry += rowH[ri];
+  });
+  text(s, '每一期都包含前一期的全部内容，单独拿出来就能用；绿框为本期新增，一框一项。',
+    M, ry + 0.08, CW, 0.3, { size: 10.5, color: K.muted, valign: 'middle' });
+  console.log(`分期产品：表格到 ${ry.toFixed(2)} 英寸，行高 ${rowH.map((h) => h.toFixed(2)).join(' / ')}`);
 }
 
 // ───────────────────────── 写出并写入主题 ─────────────────────────
