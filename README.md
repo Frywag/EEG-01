@@ -4,25 +4,23 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `docs/脑机接口五期方案.pptx` | 五期方案汇报稿（11 页）：系统组成、五期语料、第一至五期识别与确认流程、“无法确定”判定、确认模式、床旁显示屏 |
+| `docs/脑机接口产品方案.pptx` | 产品方案（8 页）：产品组成（硬件需求与对应软件）、软件模块划分、识别模型怎么判定、分期功能规划、第一期语料、第一期运行流程、第一期工作流程 |
 
-流程图、系统组成图等均为 PowerPoint 原生形状，可直接在 PowerPoint 中修改；床旁显示屏为界面设计稿图片。引用文献的完整条目写在对应页的备注里。
-
-此前的网页版和 Word 版（`docs/脑机接口五期产品方案.html` / `.docx`）不再随 PPT 更新，内容以 PPT 为准。
+图形均为 PowerPoint 原生形状，可直接在 PowerPoint 中修改。上一版五期方案（`脑机接口五期方案.pptx`）保留在 git 历史中；更早的网页版和 Word 版（`docs/脑机接口五期产品方案.html` / `.docx`）仍在目录里，已不再更新。
 
 ## 修改与重新生成
 
 修改内容时只改 `docs/src/` 下的源文件：
 
-- `build-pptx.js`：PPT 各页内容与版式（五期流程图按期自动生成，变化处标绿）
+- `build-pptx.js`：PPT 各页内容与版式，第一期语料排序在文件开头的 `NEEDS`
 - `content.js`：五期语料与紧急等级（`PHASES`）、参考文献（`REFS`；正文用 `[@key]` 引用，编号按首次出现顺序自动生成）
 - `screens.js`：界面设计稿（床旁显示屏等，HTML/CSS 绘制）
-- `icons/`：系统组成图用到的图标（Lucide，ISC 许可）
+- `icons/`：PPT 用到的图标（Lucide，ISC 许可）
 - `theme.js`：配色与字体
 
 ```bash
 cd docs/src
-node render-figures.js   # 界面稿与图标 → build/*.png
+node render-figures.js   # 图标（及旧版界面稿）→ build/*.png
 node build-pptx.js       # 生成 PPT
 ```
 

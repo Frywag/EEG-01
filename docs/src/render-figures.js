@@ -59,7 +59,7 @@ html,body{margin:0;background:var(--fig-bg)}#f{width:${w}px;padding:${PAD}px;bac
   }
   // 图标（icons/ 下的 Lucide 图标，ISC 许可）：按色调渲染成透明底 PNG，供 PPT 使用
   const ICON_DIR = path.join(__dirname, 'icons');
-  const TONES = { accent: tokens.accent, crit: tokens.crit, muted: tokens.muted };
+  const TONES = { accent: tokens.accent, crit: tokens.crit, muted: tokens.muted, ondark: dark.accent };
   await page.setViewportSize({ width: 96, height: 96 });
   for (const f of fs.readdirSync(ICON_DIR).filter((x) => x.endsWith('.svg'))) {
     const svg = fs.readFileSync(path.join(ICON_DIR, f), 'utf8').replace(/<!--[\s\S]*?-->/, '');
