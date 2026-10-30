@@ -802,3 +802,6 @@ export async function renderScene(name, width, data = {}) {
   renderer.render(scene, cam);
   return { url: renderer.domElement.toDataURL('image/png'), w: W, h: H, anchors: out };
 }
+
+// 供 devices.mjs（产品图第二版）复用
+export { V, UP, FONT, phys, lit, MAT, add, orientY, rbox, rrShape, slab, rr, sweep, frames, tube, canvasTex, rng, pod, bust, drawMonitor, drawUser };
