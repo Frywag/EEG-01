@@ -1,5 +1,5 @@
 'use strict';
-// 各期语料，PPT（build-pptx.js）和产品图里的屏幕界面（render-product.js）共用
+// 产品图（render-images.js）里屏幕界面用的语料；PPT 的语料写在 build-pptx.js 开头
 // 第一期 · 生活需求：5 条，使用者想其中一句，解码后按概率取前 3 条再逐条确认
 const LIFE = ['我身体不舒服', '我想上厕所', '我渴了', '我饿了', '我要坐起来'];
 // 第二期 · 感受表达

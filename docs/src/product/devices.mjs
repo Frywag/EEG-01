@@ -1,6 +1,6 @@
 // 产品图（第二版）：采集头环（测地线式框架，放大器集成在后部核心模块）、推车式总控系统
 // （解码主机 + 按键 + 一体屏）、移动支架上的平板（给使用者看），在影棚里渲染：地面反射、柔和阴影、灯光辉光。
-// 由 render-images.js 调用。单位为厘米，y 轴向上。每个场景返回 { scene, anchors, view }。
+// 由 render-images.js 调用；共用的材质、头模和屏幕界面在 kit.mjs。单位为厘米，y 轴向上。每个场景返回 { scene, anchors, view }。
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -8,7 +8,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { V, UP, FONT, phys, MAT, add, orientY, rbox, slab, rr, canvasTex, pod, bust, drawMonitor, drawUser } from './scenes.mjs';
+import { V, UP, FONT, phys, MAT, add, orientY, rbox, slab, rr, canvasTex, pod, bust, drawMonitor, drawUser } from './kit.mjs';
 
 // ───────── 发光材质：有辉光时把亮度调高，让辉光只出现在灯上 ─────────
 const glowMats = [];
