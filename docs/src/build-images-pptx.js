@@ -16,8 +16,9 @@ const META = JSON.parse(fs.readFileSync(path.join(IMG, 'meta.json'), 'utf8'));
 const K = {
   ink: '16202B', muted: '566475', strong: '94A3B4', edge: '5B6979', white: 'FFFFFF', surface2: 'ECF0F4',
   accent: '1D58A6', new: '0A7A60', warn: '98600E', darkAccent: '7DA9EE',
-  studio: META.studioBg || 'E5E8EB', // 影棚渲染图的背景色
 };
+const BG = META.bg || {}; // 各影棚渲染图的背景色（render-images.js 取样）
+const studio = BG.system || 'E5E8EB';
 const FONT = 'Microsoft YaHei';
 const THEME = {
   name: '脑机接口产品方案',
@@ -37,11 +38,14 @@ const M = 0.5;
 const CW = SW - 2 * M;
 const title = { placeholder: { options: { name: 'title', type: 'title', x: M, y: 0.35, w: CW, h: 0.6, fontSize: 26, bold: true, color: K.ink, align: 'left', valign: 'middle', margin: 0 }, text: '' } };
 const slideNumber = { x: SW - 1.0, y: 7.1, w: 0.5, h: 0.28, fontSize: 9, color: K.muted, align: 'right' };
+const darkTitle = { placeholder: { options: { ...title.placeholder.options, color: K.white }, text: '' } };
 pres.defineSlideMaster({ title: 'CONTENT', background: { color: K.white }, objects: [title], slideNumber });
-pres.defineSlideMaster({ title: 'STUDIO', background: { color: K.studio }, objects: [title], slideNumber });
+pres.defineSlideMaster({ title: 'STUDIO', background: { color: studio }, objects: [title], slideNumber });
+pres.defineSlideMaster({ title: 'DARK', background: { color: BG.headbandHero || '0C1016' }, objects: [darkTitle], slideNumber: { ...slideNumber, color: K.strong } });
 
-function addSlide(t, studio) {
-  const s = pres.addSlide({ masterName: studio ? 'STUDIO' : 'CONTENT' });
+// master：CONTENT 白底；STUDIO 与浅色影棚图同底色；DARK 与深色影棚图同底色
+function addSlide(t, master = 'CONTENT') {
+  const s = pres.addSlide({ masterName: master });
   s.addText(t, { placeholder: 'title' });
   return s;
 }
@@ -103,8 +107,8 @@ function callouts(s, im, labels, { L, R, top, bottom }) {
 function points(s, items, x, y, w, h, o = {}) {
   const runs = [];
   items.forEach(([t, d], i) => {
-    runs.push({ text: t, options: { fontSize: o.size || 15, bold: true, color: K.ink, breakLine: true, paraSpaceAfter: 2 } });
-    runs.push({ text: d, options: { fontSize: o.sub || 12.5, color: K.ink, breakLine: i < items.length - 1, paraSpaceAfter: o.gap ?? 14 } });
+    runs.push({ text: t, options: { fontSize: o.size || 15, bold: true, color: o.head || K.ink, breakLine: true, paraSpaceAfter: 2 } });
+    runs.push({ text: d, options: { fontSize: o.sub || 12.5, color: o.color || K.ink, breakLine: i < items.length - 1, paraSpaceAfter: o.gap ?? 14 } });
   });
   s.addText(runs, { x, y, w, h, fontFace: FONT, valign: 'top', margin: 0, lineSpacingMultiple: 1.12, isTextBox: true });
 }
@@ -117,7 +121,7 @@ function circle(s, cx, cy, d, label) {
 
 // ───────────────────────── 1 整机 ─────────────────────────
 {
-  const s = addSlide('硬件系统 · 整机', true);
+  const s = addSlide('硬件系统 · 整机', 'STUDIO');
   const im = pic(s, 'ppt-system', 0.45, 1.2, { h: 5.85, meta: 'system' });
   [['1', 'headband'], ['2', 'host'], ['3', 'monitor'], ['4', 'tablet']].forEach(([n, k]) => {
     const [x, y] = im.at(k);
@@ -127,7 +131,7 @@ function circle(s, cx, cy, d, label) {
   });
   const lx = 7.6, lw = SW - M - lx;
   [
-    ['采集系统', '头环，放大器集成在后部核心模块；用蓝牙无线连接总控系统，没有数据线'],
+    ['采集系统', '电极帽，放大器集成在后部核心模块；用蓝牙无线连接总控系统，没有数据线'],
     ['总控系统', '推车式工作站：底部是解码主机（工控机），台面是按键操控区，按开始键开始一轮识别'],
     ['一体屏', '装在总控系统上，实时显示脑电并用来操控（触摸屏）'],
     ['平板', '装在移动支架上，放在使用者面前，显示语句、确认问题和结果'],
@@ -138,43 +142,43 @@ function circle(s, cx, cy, d, label) {
   });
 }
 
-// ───────────────────────── 2 采集头环 ─────────────────────────
+// ───────────────────────── 2 采集电极帽 ─────────────────────────
 {
-  const s = addSlide('硬件系统 · 采集头环', true);
+  const s = addSlide('硬件系统 · 采集电极帽', 'DARK');
   pic(s, 'ppt-headbandHero', 0.45, 1.2, { h: 5.85 });
   points(s, [
-    ['测地线式框架', '头顶核心、八道碳纤维双轨臂、两道纬环和头带连成一体，贴合头型'],
-    ['电极节点', '在框架交点上：外侧六边形顶盖带接触指示灯（绿灯 = 接触良好），内侧是弹簧多针干电极，不用导电膏'],
-    ['后部核心模块', '放大器、模数转换、无线发送、电池都在里面；外侧是散热鳍片，下方是调节旋钮'],
-    ['耳挂参考电极', '从两侧太阳穴模块引出，贴在耳后，作参考 / 接地'],
-    ['光带与导光芯', '头带光带和各臂的导光芯显示连接与工作状态'],
+    ['碳纤维帽壳 + 陶瓷外骨架', '帽壳贴合头型；白色陶瓷支架（香槟金包边）把各电极连成网，主干嵌青色导光条'],
+    ['19 个电极舱', '按国际 10-20 系统排布；外侧透镜发光表示接触良好，内侧是弹簧多针干电极，不用导电膏'],
+    ['后部核心模块', '放大器、模数转换、无线发送、电池都在里面；下方是调节旋钮'],
+    ['耳部模块', '两侧各一个，作参考 / 接地电极，内置无线天线'],
+    ['前额状态窗', '透明外壳下可见电路，灯条显示整体信号质量'],
     ['无线与充电', '蓝牙连接总控系统；USB-C 充电，也可挂在总控系统的充电支架上'],
-  ], 7.35, 1.3, SW - M - 7.35, 5.7, { gap: 12 });
+  ], 7.35, 1.3, SW - M - 7.35, 5.7, { gap: 12, head: K.white, color: 'C9D3DE' });
 }
 
-// ───────────────────────── 3 采集头环结构 ─────────────────────────
+// ───────────────────────── 3 采集电极帽结构 ─────────────────────────
 {
-  const s = addSlide('硬件系统 · 采集头环结构');
+  const s = addSlide('硬件系统 · 采集电极帽结构');
   const im = pic(s, 'headband', 0, 1.15, { h: 5.9, cx: SW / 2 });
   callouts(s, im, HEADBAND_LABELS, { L: [M, im.x - 0.45], R: [im.x + im.w + 0.45, SW - M], top: 1.2, bottom: 7.0 });
 }
 
 // ───────────────────────── 4 总控系统 ─────────────────────────
 {
-  const s = addSlide('硬件系统 · 总控系统', true);
+  const s = addSlide('硬件系统 · 总控系统', 'STUDIO');
   pic(s, 'ppt-workstation', 0.9, 1.2, { h: 5.85 });
   points(s, [
     ['推车式工作站', '带刹车的脚轮，可推到床旁；四周有把手'],
     ['解码主机（工控机）', '在底部机箱里，运行预处理、特征提取、解码模型；内置蓝牙接收和 Wi-Fi'],
     ['按键操控台', '开始键：开始一轮识别；功能键：校准、暂停、结束、记录；另有旋钮和状态小屏'],
     ['一体屏', '脑电实时显示与操控（触摸屏）'],
-    ['头环充电支架', '不用时挂放头环并充电'],
+    ['电极帽充电支架', '不用时挂放电极帽并充电'],
   ], 6.3, 1.45, SW - M - 6.3, 5.5, { gap: 16 });
 }
 
 // ───────────────────────── 5 总控系统结构 ─────────────────────────
 {
-  const s = addSlide('硬件系统 · 总控系统结构', true);
+  const s = addSlide('硬件系统 · 总控系统结构', 'STUDIO');
   const im = pic(s, 'ppt-workstation', 0, 1.1, { h: 5.95, cx: SW / 2, meta: 'workstation' });
   callouts(s, im, WORKSTATION_LABELS, { L: [M, im.x - 0.35], R: [im.x + im.w + 0.35, SW - M], top: 1.2, bottom: 7.0 });
 }
@@ -200,7 +204,7 @@ function circle(s, cx, cy, d, label) {
   const A = [M, 2.85], B = [A[0] + A[1] + 1.45, 4.45], D = [B[0] + B[1] + 1.45, 2.13]; // [x, w]
   // ① 采集系统
   frame(A[0], top, A[1], bot - top);
-  head(A[0] + 0.12, top + 0.1, A[1] - 0.24, '① 采集系统', '头环 · 放大器集成在后部核心模块');
+  head(A[0] + 0.12, top + 0.1, A[1] - 0.24, '① 采集系统', '电极帽 · 放大器集成在后部核心模块');
   pic(s, 'headband', 0, 2.95, { h: 2.55, cx: A[0] + A[1] / 2 });
   tag(A[0] + 0.3, bot - 0.5, A[1] - 0.6, '信号采集');
   // ② 总控系统
@@ -229,7 +233,7 @@ function circle(s, cx, cy, d, label) {
   // 箭头：① → ②、② → ④
   line(s, [A[0] + A[1], mid], [B[0], mid], { ...ink, head: true });
   say(A[0] + A[1] + 0.05, mid - 0.9, 1.35, 0.82, [['用户脑电信号', 'b'], ['已放大、数字化，', 'm'], ['带时间戳', 'm']]);
-  say(A[0] + A[1] + 0.05, mid + 0.1, 1.35, 0.6, [['无线：蓝牙', 'b'], ['头环没有数据线', 'm']], 'center', 'top');
+  say(A[0] + A[1] + 0.05, mid + 0.1, 1.35, 0.6, [['无线：蓝牙', 'b'], ['电极帽没有数据线', 'm']], 'center', 'top');
   line(s, [B[0] + B[1], mid], [D[0], mid], { ...ink, head: true });
   say(B[0] + B[1] + 0.05, mid - 1.1, 1.35, 1.02, [['提示语句、提示音', 'b'], ['前 3 条选项', 'b'], ['确认问题、结果', 'b']]);
   say(B[0] + B[1] + 0.05, mid + 0.1, 1.35, 0.6, [['Wi-Fi', 'b'], ['主机热点或院内网', 'm']], 'center', 'top');

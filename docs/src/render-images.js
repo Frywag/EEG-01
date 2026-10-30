@@ -1,5 +1,5 @@
 'use strict';
-// 产品图（第二版）：整机、采集头环、总控系统的渲染图，结构标注图，以及数据流转图，输出到 docs/产品图/。
+// 产品图（第二版）：整机、采集电极帽、总控系统的渲染图，结构标注图，以及数据流转图，输出到 docs/产品图/。
 // 三维模型见 product/devices.mjs；标注图和数据流转图用 HTML 排版后截图。
 // 用法：node render-images.js [场景名 ...]（只重渲染指定场景；排版类图片总是重新生成）
 const fs = require('fs');
@@ -54,19 +54,21 @@ async function main() {
   fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2));
 
   // 渲染图直接输出
-  [['system', '01-整机'], ['headbandHero', '02-采集头环'], ['workstation', '04-总控系统']].forEach(([n, f]) =>
+  [['system', '01-整机'], ['headbandHero', '02-采集电极帽'], ['workstation', '04-总控系统']].forEach(([n, f]) =>
     fs.copyFileSync(path.join(CACHE, `${n}.png`), path.join(OUT, `${f}.png`)));
   // 标注图与数据流转图
   const img = (n) => ({ src: 'data:image/png;base64,' + fs.readFileSync(path.join(CACHE, `${n}.png`)).toString('base64'), ...meta[n] });
-  await shoot(page, annotated(img('headband'), HEADBAND_LABELS, { W: 3000, H: 1980, x: 760, y: 150, w: 1480, bg: '#FFFFFF' }), path.join(OUT, '03-采集头环-结构标注.png'));
+  await shoot(page, annotated(img('headband'), HEADBAND_LABELS, { W: 3000, H: 1980, x: 760, y: 150, w: 1480, bg: '#FFFFFF' }), path.join(OUT, '03-采集电极帽-结构标注.png'));
   await shoot(page, annotated(img('workstation'), WORKSTATION_LABELS, { W: 3000, H: 2040, x: 820, y: 60, w: 1360, bg: 'sample' }), path.join(OUT, '05-总控系统-结构标注.png'));
   await shoot(page, dataFlow(img('headband'), img('workstationThumb'), img('tabletThumb')), path.join(OUT, '06-数据流转图.png'));
-  // PPT 用的影棚图（四边淡出），底色写入 meta.studioBg
+  // PPT 用的影棚图（四边淡出），各图的背景色写入 meta.bg
+  meta.bg = {};
   for (const n of ['system', 'headbandHero', 'workstation']) {
     const { w, h } = meta[n];
     await shoot(page, PAGE(w, h, '#FFFFFF', `<img id="main" class="abs" src="${img(n).src}" style="left:0;top:0;width:${w}px;${FADE(5)}">${SAMPLE_BG}`), path.join(CACHE, `ppt-${n}.png`));
-    meta.studioBg = await page.evaluate(() => window.bg);
+    meta.bg[n] = await page.evaluate(() => window.bg);
   }
+  delete meta.studioBg;
   fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2));
   console.log('已输出', fs.readdirSync(OUT).join('、'), '；PPT 用图在 build/images/ppt-*.png');
   await browser.close();
@@ -97,6 +99,9 @@ const FADE = (f) => `mask-image:linear-gradient(to right,transparent,#000 ${f}%,
 
 // 结构标注：图放中间，标注分左右两列，按标注点高低排开，引线从文字指向标注点
 function annotated(im, labels, { W, H, x, y, w, bg }) {
+  // 图太高时按高度缩小，水平居中
+  const fit = Math.min(w, ((H - y - 30) * im.w) / im.h);
+  x += (w - fit) / 2; w = fit;
   const s = w / im.w, ih = im.h * s;
   const at = (k) => [x + im.anchors[k][0] * w, y + im.anchors[k][1] * ih];
   const LW = 600, M = 70, GAP = 128;
@@ -137,7 +142,7 @@ function dataFlow(hb, ws, tab) {
   const arrow = (x1, y1, x2, y2, o = {}) => svg.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#404040" stroke-width="3.5" ${o.dash ? 'stroke-dasharray="16 10"' : ''} marker-end="url(#ah)" ${o.both ? 'marker-start="url(#ah)"' : ''}/>`);
   const els = [];
   // ① 采集系统
-  els.push(box(60, 330, 780, 1060), head(100, 360, 700, '① 采集系统', '头环 · 放大器集成在后部核心模块'), pic(hb, 450, 520, 640), tag(150, 1270, 600, '信号采集'));
+  els.push(box(60, 330, 780, 1060), head(100, 360, 700, '① 采集系统', '电极帽 · 放大器集成在后部核心模块'), pic(hb, 450, 520, 640), tag(150, 1270, 600, '信号采集'));
   // ② 总控系统（左：整机图；右：解码主机 + 按键、③ 一体屏）
   els.push(box(1270, 300, 1110, 1150), head(1310, 330, 1040, '② 总控系统（推车式工作站）', '解码主机（工控机）+ 按键 + 一体屏'), pic(ws, 1500, 480, 880));
   const sx = 1730, sw = 610;
@@ -158,7 +163,7 @@ function dataFlow(hb, ws, tab) {
   els.push(box(1530, 20, 760, 150, true), txt(1560, 38, 700, `<div class="t" style="font-size:38px">云服务器（可选）</div><div class="m" style="font-size:28px">可在云端完成预处理到解码</div>`));
   // 箭头与说明
   arrow(840, 860, 1262, 860);
-  els.push(lab(1052, 700, 410, [['用户脑电信号', 'b'], ['已放大、数字化，带时间戳', 'm']]), lab(1052, 880, 410, [['无线：蓝牙', 'b'], ['头环没有数据线接口', 'm']]));
+  els.push(lab(1052, 700, 410, [['用户脑电信号', 'b'], ['已放大、数字化，带时间戳', 'm']]), lab(1052, 880, 410, [['无线：蓝牙', 'b'], ['电极帽没有数据线接口', 'm']]));
   arrow(2380, 860, 2772, 860);
   els.push(lab(2577, 660, 390, [['提示语句、提示音', 'b'], ['前 3 条选项、确认问题、结果', 'b']]), lab(2577, 880, 390, [['Wi-Fi', 'b'], ['主机热点或院内局域网', 'm']]));
   svg.push(`<line x1="1700" y1="300" x2="1700" y2="170" stroke="#404040" stroke-width="3.5" stroke-dasharray="14 9" marker-end="url(#ah)" marker-start="url(#ah)"/>`);
