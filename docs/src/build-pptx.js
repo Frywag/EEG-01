@@ -493,56 +493,92 @@ function specTable(slide, rows, x, y, w, o = {}) {
 }
 
 // ───────────────────────── 第一期 · 识别与确认流程 ─────────────────────────
-// 传统框图：四个等宽大板块横排，板块之间一根箭头；板块内分四栏写结构细节，不再画小框和连线
+// 仿传统理论模型图：自上而下分层，层间用空心箭头；分支用大括号展开成并列的几栏；
+// 方框内粗体标题 + 括号说明；解码部分用虚线框围起，右侧竖排括号标出各层
 {
   const s = addSlide('第一期 · 识别与确认流程');
-  const n = 4, ag = 0.4, bw = (CW - (n - 1) * ag) / n;
-  const by = 1.12, bh = 4.95, th = 0.66;
-  [
-    ['一、信号采集', '头环 + 放大器', [
-      ['① 拾取', '电极贴合额、颞、中央区头皮，拾取脑电'],
-      ['② 接触检查', '逐个检查电极接触，全部良好再开始使用'],
-      ['③ 放大', '放大器把微弱的脑电放大，转成数字信号'],
-      ['④ 传输', '实时传到 PC 端，每个采样点带时间，可与按键对齐'],
-    ]],
-    ['二、触发与截取', '照护按键', [
-      ['① 按键', '照护者提问后按「回答」；要表达需求时按「说需求」'],
-      ['② 提示', '按键亮灯、响提示音，提示使用者开始想'],
-      ['③ 想', '使用者在心里说出要表达的话'],
-      ['④ 截取', '取提示音后 3 秒脑电，连同按的是哪个键，送去解码'],
-    ]],
-    ['三、解码', 'PC 端', [
-      ['① 特征提取', '滤波，去除眼电、肌电干扰，再提取特征指标'],
-      ['② 是 / 否二分类模型', '按「回答」时用；和“是”“否”两个特征模板比，看更像哪个'],
-      ['③ 生活需求四分类模型', '按「说需求」时用；和 4 条语句的特征模板比，看最像哪条'],
-      ['④ 判定', '足够像，且明显比其他类更像，才算识别出；否则判不出'],
-    ]],
-    ['四、输出与确认', 'PC 端', [
-      ['① 识别出', '屏幕大字显示结果，同时语音播报'],
-      ['② 记录', '写入使用记录，标明时间，可回看'],
-      ['③ 判不出', '提示“请再想一次”；生活需求再判不出，转确认模式'],
-      ['④ 确认模式', '照护者逐条问“是不是想……”，使用者用是 / 否回答'],
-    ]],
-  ].forEach(([title, hw, rows], i) => {
-    const x = M + i * (bw + ag);
-    rect(s, x, by, bw, th, { fill: 'E3E8EE' });
-    text(s, [[title, { size: 15, bold: true }], [hw, { size: 11.5, color: K.muted }]], x, by, bw, th, { align: 'center', valign: 'middle', gap: 0, lh: 1.05 });
-    const rh = (bh - th) / rows.length;
-    rows.forEach(([label, desc], k) => {
-      const y = by + th + k * rh;
-      hline(s, x, y, bw, { color: k ? 'A9B4C0' : T.line, width: k ? 0.75 : 1 });
-      text(s, [[label, { size: 13, bold: true }], [desc, { size: 12 }]], x + 0.14, y + 0.04, bw - 0.26, rh - 0.08, { valign: 'middle', gap: 3 });
+  const ink = K.ink;
+  // 方框：粗体标题 + 括号说明（说明可多行，字符串或 {t, color, bold}）
+  const fbox = (x, y, w, h, title, notes = [], o = {}) => {
+    const rs = [{ text: title, options: { fontSize: o.size || 14, bold: true, color: ink, breakLine: notes.length > 0 } }];
+    notes.forEach((n, i) => {
+      const d = typeof n === 'string' ? { t: n } : n;
+      rs.push({ text: d.t, options: { fontSize: o.noteSize || 11.5, color: d.color || ink, bold: !!d.bold, breakLine: i < notes.length - 1 } });
     });
-    rect(s, x, by, bw, bh, { line: T.line, lw: 1.25 });
-    if (i < n - 1) tarrow(s, [[x + bw, by + bh / 2], [x + bw + ag, by + bh / 2]]);
+    s.addText(rs, {
+      shape: pres.shapes.RECTANGLE, x, y, w, h, fill: { color: K.white }, line: { color: T.line, width: o.lw || 1 },
+      align: 'center', valign: 'middle', margin: 4, lineSpacingMultiple: 1.08,
+    });
+  };
+  // 空心向下箭头
+  const down = (cx, y1, y2) => s.addShape(pres.shapes.DOWN_ARROW, {
+    x: cx - 0.16, y: y1, w: 0.32, h: y2 - y1, fill: { color: K.white }, line: { color: T.line, width: 1 },
   });
+  // 横向大括号（尖朝上，向下展开到 x1…x2），可在尖的两侧写字
+  const brace = (x1, x2, y, h, left, right) => {
+    const cx = (x1 + x2) / 2, w = x2 - x1;
+    s.addShape(pres.shapes.LEFT_BRACE, { x: cx - h / 2, y: y + h / 2 - w / 2, w: h, h: w, rotate: 90, line: { color: T.line, width: 1 } });
+    const lab = (t, mid) => {
+      const lw = textWidth(t, 11) + 0.16;
+      s.addText(t, {
+        x: mid - lw / 2, y: y + h / 2 - 0.12, w: lw, h: 0.24, fontFace: FONT, fontSize: 11, bold: true, color: ink,
+        align: 'center', valign: 'middle', margin: 0, fill: { color: K.white },
+      });
+    };
+    if (left) lab(left, (x1 + cx) / 2);
+    if (right) lab(right, (cx + x2) / 2);
+  };
 
-  // 底部：本期语料与个人模板
-  const said = { color: K.accent, bold: true };
-  table(s, [
-    [['本期语料', { ...HEAD, align: 'center' }], [[{ t: `是 / 否　　生活需求：${LIFE.join('　')}`, ...said }], {}]],
-    [['个人模板', { ...HEAD, align: 'center' }], '使用前校准：每条语料想约 40 次，每类取平均，得到本人的特征模板，供解码时比对'],
-  ], M, 6.27, CW, [1.4, CW - 1.4], { size: 12.5, rowH: 0.4 });
+  // 第一层：三路输入
+  const ay = 1.12, ah = 0.8;
+  const A1 = [M, 3.05], A2 = [4.25, 4.7], A3 = [10.05, 2.05]; // [x, w]
+  fbox(A1[0], ay, A1[1], ah, '脑电采集', ['（头环 + 放大器：拾取并放大脑电）']);
+  fbox(A2[0], ay, A2[1], ah, '照护者按键', ['（按「回答」或「说需求」；亮灯、响提示音，使用者开始想）']);
+  fbox(A3[0], ay, A3[1], ah, '个人特征模板', ['（使用前校准：每类想约 40 次，取平均）']);
+  const cx = A2[0] + A2[1] / 2; // 主线中轴
+
+  // 第二层：截取与特征提取
+  const by = 2.32, bh = 0.62, bx = 3.45, bw = 2 * (cx - bx);
+  down(cx, ay + ah + 0.06, by - 0.05);
+  fbox(bx, by, bw, bh, '截取脑电，提取特征指标', ['（提示音后 3 秒；滤波、去除眼电和肌电干扰后提取）']);
+  tarrow(s, [[A1[0] + A1[1] / 2, ay + ah], [A1[0] + A1[1] / 2, by + bh / 2], [bx, by + bh / 2]]);
+
+  // 解码（PC 端）：虚线框，从截取到判定
+  const fx = 1.0, fy = by - 0.14, fw = A3[0] + A3[1] - fx, fh = 5.74 - fy;
+  rect(s, fx, fy, fw, fh, { line: T.line, lw: 1, dash: 'sysDash' });
+  tarrow(s, [[A3[0] + A3[1] / 2, ay + ah], [A3[0] + A3[1] / 2, fy]]);
+
+  // 第三层：按所按的键选用模型
+  const cw = 4.6, c1 = cx - 3.0, c2 = cx + 3.0; // 两栏中线
+  const cy = 3.5, ch = 0.92;
+  brace(c1, c2, by + bh + 0.02, 0.34, '按 所 按 的 键', '选 用 模 型');
+  fbox(c1 - cw / 2, cy, cw, ch, '是 / 否二分类模型', ['（按「回答」时用）', '和“是”“否”两个特征模板比，看更像哪个']);
+  fbox(c2 - cw / 2, cy, cw, ch, '生活需求四分类模型', ['（按「说需求」时用）', '和 4 条语句的特征模板比，看最像哪条', { t: LIFE.join(' · '), color: K.accent, bold: true }]);
+
+  // 第四层：判定
+  const dw = 2.2, dy = 4.68, dh = 0.68, off = 1.2;
+  [c1, c2].forEach((c) => brace(c - off, c + off, cy + ch + 0.02, 0.26, '判', '定'));
+  const D = [
+    [c1 - off, '判不出', '（提示再想一次，重新截取）'],
+    [c1 + off, '识别出', '（输出“是”或“否”）'],
+    [c2 - off, '识别出', '（输出这条需求）'],
+    [c2 + off, '判不出', '（先提示再想一次；仍判不出，转确认模式）'],
+  ];
+  D.forEach(([x, t, n]) => fbox(x - dw / 2, dy, dw, dh, t, [n], { size: 13, noteSize: 11 }));
+  text(s, '判定标准：足够像，且明显比其他类更像，才算识别出；否则判不出', fx, dy + dh + 0.06, fw, 0.24, { size: 11, bold: true, align: 'center', valign: 'middle' });
+
+  // 第五层：输出与确认模式
+  const ey = 6.12, eh = 0.78;
+  [1, 2, 3].forEach((k) => down(D[k][0], fy + fh + 0.04, ey - 0.04));
+  fbox(D[1][0] - dw / 2, ey, D[2][0] + dw / 2 - (D[1][0] - dw / 2), eh, '输出', ['（屏幕大字显示 · 语音播报 · 写入使用记录）']);
+  fbox(D[3][0] - dw / 2, ey, A3[0] + A3[1] - (D[3][0] - dw / 2), eh, '确认模式', ['（照护者逐条问“是不是想……”，使用者用是 / 否回答）'], { noteSize: 11 });
+
+  // 右侧竖排括号：标出各层
+  const rx = A3[0] + A3[1] + 0.12;
+  [[ay, ah, '输入'], [fy, fh, '解码'], [ey, eh, '输出']].forEach(([y, h, t]) => {
+    s.addShape(pres.shapes.RIGHT_BRACE, { x: rx, y, w: 0.16, h, line: { color: T.line, width: 1 } });
+    text(s, t.split(''), rx + 0.2, y, 0.42, h, { size: 13, bold: true, align: 'center', valign: 'middle', gap: 0, lh: 1.0 });
+  });
 }
 
 // ───────────────────────── 6 运行机制 · 特征匹配原理 ─────────────────────────
