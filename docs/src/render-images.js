@@ -13,7 +13,7 @@ const OUT = path.join(__dirname, '..', '产品图');
 const CACHE = path.join(__dirname, 'build', 'images');
 const THREE_DIR = path.join(path.dirname(require.resolve('three', { paths: [__dirname] })), '..');
 // 场景名 → 输出宽度（像素）
-const SCENES = { system: 3600, headbandHero: 3000, headband: 2600, workstation: 3000, workstationThumb: 1400, tabletThumb: 1000 };
+const SCENES = { system: 3600, systemSlide: 3200, headbandHero: 3000, headband: 2600, workstation: 3000, workstationThumb: 1400, tabletThumb: 1000 };
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
@@ -129,7 +129,7 @@ function annotated(im, labels, { W, H, x, y, w, bg }) {
     <svg class="abs" style="left:0;top:0" width="${W}" height="${H}">${svg.join('')}</svg>`);
 }
 
-// 数据流转图：四个模块（总控系统里含一体屏）+ 可选的云服务器；箭头上写传输内容（黑）和连接方式（灰）
+// 数据流转图：四个模块（③ 监测主控屏装在总控系统上）+ 可选的云服务器；箭头上写传输内容（黑）和连接方式（灰）
 function dataFlow(hb, ws, tab) {
   const W = 3200, H = 1720;
   const box = (x, y, w, h, dash = false) => `<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border:3px ${dash ? 'dashed' : 'solid'} #404040;background:#FFFFFF"></div>`;
@@ -143,8 +143,8 @@ function dataFlow(hb, ws, tab) {
   const els = [];
   // ① 采集系统
   els.push(box(60, 330, 780, 1060), head(100, 360, 700, '① 采集系统', '电极帽 · 放大器集成在后部核心模块'), pic(hb, 450, 520, 640), tag(150, 1270, 600, '信号采集'));
-  // ② 总控系统（左：整机图；右：解码主机 + 按键、③ 一体屏）
-  els.push(box(1270, 300, 1110, 1150), head(1310, 330, 1040, '② 总控系统（推车式工作站）', '解码主机（工控机）+ 按键 + 一体屏'), pic(ws, 1500, 480, 880));
+  // ② 总控系统（左：整机图；右：解码主机 + 按键、③ 监测主控屏）
+  els.push(box(1270, 300, 1110, 1150), head(1310, 330, 1040, '② 总控系统（推车式一体机）', '解码主机（工控机）+ 按键操作台 + 监测主控屏'), pic(ws, 1500, 480, 880));
   const sx = 1730, sw = 610;
   els.push(`<div class="abs" style="left:${sx}px;top:470px;width:${sw}px;height:520px;border:2.5px solid #404040"></div>`,
     txt(sx + 24, 486, sw - 48, `<div class="t" style="font-size:36px">解码主机 + 按键</div><div class="m" style="font-size:28px">按键：开始一轮识别</div>`));
@@ -153,12 +153,12 @@ function dataFlow(hb, ws, tab) {
     if (i < 2) arrow(sx + 305, 682 + i * 125, sx + 305, 735 + i * 125);
   });
   els.push(`<div class="abs" style="left:${sx}px;top:1190px;width:${sw}px;height:230px;border:2.5px solid #404040"></div>`,
-    txt(sx + 24, 1204, sw - 48, `<div class="t" style="font-size:36px">③ 一体屏</div><div class="m" style="font-size:28px">脑电实时显示与操控（触摸屏）</div>`),
+    txt(sx + 24, 1204, sw - 48, `<div class="t" style="font-size:36px">③ 监测主控屏</div><div class="m" style="font-size:28px">实时脑电与操控（触摸屏）</div>`),
     tag(sx + 105, 1330, 400, '输出'));
   svg.push(`<line x1="${sx + 120}" y1="990" x2="${sx + 120}" y2="1190" stroke="#404040" stroke-width="3.5" marker-end="url(#ah)" marker-start="url(#ah)"/>`);
   els.push(txt(sx + 150, 1010, sw - 150, `<div style="font-size:28px;line-height:1.35;font-weight:700">↓ 实时波形、电极状态、概率</div><div style="font-size:28px;line-height:1.35;font-weight:700">↑ 操控指令</div><div class="m" style="font-size:26px;line-height:1.35">主机内部连接</div>`));
   // ④ 平板
-  els.push(box(2780, 330, 380, 1060), head(2805, 360, 340, '④ 解码结果显示', '平板，给使用者看'), pic(tab, 2970, 540, 640), tag(2820, 1270, 300, '输出'));
+  els.push(box(2780, 330, 380, 1060), head(2805, 360, 340, '④ 沟通交互屏', '平板，使用者面前'), pic(tab, 2970, 540, 640), tag(2820, 1270, 300, '输出'));
   // 云服务器（可选）
   els.push(box(1530, 20, 760, 150, true), txt(1560, 38, 700, `<div class="t" style="font-size:38px">云服务器（可选）</div><div class="m" style="font-size:28px">可在云端完成预处理到解码</div>`));
   // 箭头与说明

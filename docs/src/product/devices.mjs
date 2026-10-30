@@ -654,7 +654,7 @@ const BUILDERS = {
     add(halo, new THREE.TorusGeometry(17, 0.5, 12, 240), light(0xffc98a, 0.08));
     halo.traverse((o) => { o.userData.noFrame = true; });
     scene.add(halo);
-    return { scene, anchors: toWorld(hb.group, hb.anchors), studio: true, ground: 0, bg: 0x0c1016, view: { dir, fov: 24, pad: 0.08, ratio: 1.0 } };
+    return { scene, anchors: toWorld(hb.group, hb.anchors), studio: true, ground: 0, bg: 0x0c1016, dark: true, view: { dir, fov: 24, pad: 0.08, ratio: 1.0 } };
   },
   // 总控系统单独（影棚）
   workstation(d) {
@@ -679,39 +679,77 @@ const BUILDERS = {
     scene.add(t.group);
     return { scene, anchors: {}, view: { dir: V(1, 0.4, 1.6), fov: 26 } };
   },
-  // 整机：人台（立杆上）戴电极帽，面前是平板；后方是总控系统
-  system(d) {
-    const scene = new THREE.Scene();
-    const ui = UIs(d);
-    const face = -Math.PI / 2;
-    const plinthH = 98;
-    add(scene, new THREE.CylinderGeometry(18, 19, 2.4, 96), D.whiteMatte, [0, 1.2, 0]).receiveShadow = true;
-    add(scene, new THREE.CylinderGeometry(2.6, 3.4, plinthH - 12, 48), D.ti, [0, (plinthH - 12) / 2 + 2.4, 0]);
-    const headY = plinthH - 12 + 2.4 + 32.6; // 肩部底面落在立杆顶上
-    const b = mannequin();
-    b.position.y = headY;
-    b.rotation.y = face;
-    scene.add(b);
-    const hb = headband();
-    hb.group.position.y = headY;
-    hb.group.rotation.y = face;
-    scene.add(hb.group);
-    const tab = tabletStand({ uiTex: ui.user });
-    tab.group.position.set(-40, 0, 8);
-    tab.group.rotation.y = 1.25;
-    scene.add(tab.group);
-    const ws = workstation({ uiTex: ui.monitor });
-    ws.group.position.set(62, 0, -80);
-    ws.group.rotation.y = -0.25;
-    scene.add(ws.group);
-    const anchors = {
-      ...toWorld(hb.group, { headband: hb.anchors.crown, core: hb.anchors.core }),
-      ...toWorld(tab.group, { tablet: tab.anchors.tablet }),
-      ...toWorld(ws.group, { monitor: ws.anchors.monitor, start: ws.anchors.start, host: ws.anchors.host }),
-    };
-    return { scene, anchors, studio: true, ground: 0, view: { dir: V(1, 0.3, 1.2), fov: 24, pad: 0.05 } };
-  },
+  system(d) { return systemScene(d); },
+  // PPT 组成页用：白底，三件摆得更紧凑
+  systemSlide(d) { return { ...systemScene(d, { bg: 0xffffff, tab: [-30, 0, 12], ws: [46, 0, -52], dir: V(1, 0.26, 1.25) }), white: true }; },
 };
+// 整机：人台（立杆上）戴电极帽，面前是平板；后方是总控系统
+function systemScene(d, o = {}) {
+  const scene = new THREE.Scene();
+  const ui = UIs(d);
+  const face = -Math.PI / 2;
+  const plinthH = 98;
+  add(scene, new THREE.CylinderGeometry(18, 19, 2.4, 96), D.whiteMatte, [0, 1.2, 0]).receiveShadow = true;
+  add(scene, new THREE.CylinderGeometry(2.6, 3.4, plinthH - 12, 48), D.ti, [0, (plinthH - 12) / 2 + 2.4, 0]);
+  const headY = plinthH - 12 + 2.4 + 32.6; // 肩部底面落在立杆顶上
+  const b = mannequin();
+  b.position.y = headY;
+  b.rotation.y = face;
+  scene.add(b);
+  const hb = headband();
+  hb.group.position.y = headY;
+  hb.group.rotation.y = face;
+  scene.add(hb.group);
+  const tab = tabletStand({ uiTex: ui.user });
+  tab.group.position.set(...(o.tab || [-40, 0, 8]));
+  tab.group.rotation.y = 1.25;
+  scene.add(tab.group);
+  const ws = workstation({ uiTex: ui.monitor });
+  ws.group.position.set(...(o.ws || [62, 0, -80]));
+  ws.group.rotation.y = -0.25;
+  scene.add(ws.group);
+  const anchors = {
+    ...toWorld(hb.group, { headband: hb.anchors.crown, core: hb.anchors.core }),
+    ...toWorld(tab.group, { tablet: tab.anchors.tablet }),
+    ...toWorld(ws.group, { monitor: ws.anchors.monitor, start: ws.anchors.start, host: ws.anchors.host, deck: ws.anchors.keys }),
+  };
+  return { scene, anchors, studio: true, ground: 0, bg: o.bg, view: { dir: o.dir || V(1, 0.3, 1.2), fov: 24, pad: 0.04 } };
+}
+
+// ───────── 白底 ─────────
+// 色调映射会把白色背景压成浅灰。另渲一张只有物体的透明图作蒙版：物体处保持原样，
+// 背景和地面（含阴影、倒影）按背景色等比提亮，背景正好变成纯白，阴影和倒影的深浅不变
+const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+async function whiten(url, scene, cam) {
+  const bg = scene.background;
+  scene.background = null;
+  scene.traverse((o) => { if (o.userData.floor) o.visible = false; });
+  renderer.setClearColor(0x000000, 0);
+  renderer.render(scene, cam);
+  const [a, b] = await Promise.all([loadImg(url), loadImg(renderer.domElement.toDataURL('image/png'))]);
+  scene.background = bg;
+  scene.traverse((o) => { if (o.userData.floor) o.visible = true; });
+  const c = document.createElement('canvas');
+  c.width = a.width; c.height = a.height;
+  const g = c.getContext('2d');
+  g.drawImage(b, 0, 0);
+  const mask = g.getImageData(0, 0, c.width, c.height).data;
+  g.drawImage(a, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height), px = img.data;
+  const k = [0, 1, 2].map((i) => 255 / Math.max(px[i], 1)); // 左上角是背景
+  // 靠近图片四边时，背景里的阴影、倒影渐隐到白色，不留截断的边
+  const W = c.width, H = c.height, f = 0.06 * Math.min(W, H);
+  for (let i = 0; i < px.length; i += 4) {
+    const m = mask[i + 3] / 255, x = (i / 4) % W, y = Math.floor(i / 4 / W);
+    const e = Math.min(1, Math.min(x, y, W - 1 - x, H - 1 - y) / f);
+    for (let j = 0; j < 3; j++) {
+      const back = 255 - (255 - Math.min(255, px[i + j] * k[j])) * e;
+      px[i + j] = Math.round(px[i + j] * m + back * (1 - m));
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c.toDataURL('image/png');
+}
 
 // ───────── 渲染 ─────────
 let renderer, envTex;
@@ -734,7 +772,7 @@ export async function renderDevice(name, width, data = {}) {
   const { scene, anchors, view = {}, studio } = built;
   const ground = built.ground ?? 0;
   const bg = built.bg ?? BG;
-  const dark = bg !== BG;
+  const dark = !!built.dark;
   setGain(studio ? (dark ? 3.2 : 5) : 1);
   scene.environment = envTex;
   scene.environmentIntensity = 0.85;
@@ -771,7 +809,7 @@ export async function renderDevice(name, width, data = {}) {
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = ground + 0.04;
     shadow.receiveShadow = true;
-    for (const m of [mirror, veil, shadow]) { m.userData.noFrame = true; scene.add(m); }
+    for (const m of [mirror, veil, shadow]) { m.userData.noFrame = m.userData.floor = true; scene.add(m); }
   }
 
   // 透视相机，按画面范围裁切
@@ -821,5 +859,7 @@ export async function renderDevice(name, width, data = {}) {
     renderer.setClearColor(0x000000, 0);
     renderer.render(scene, cam);
   }
-  return { url: renderer.domElement.toDataURL('image/png'), w: W, h: H, anchors: out };
+  let url = renderer.domElement.toDataURL('image/png');
+  if (built.white) url = await whiten(url, scene, cam);
+  return { url, w: W, h: H, anchors: out };
 }
