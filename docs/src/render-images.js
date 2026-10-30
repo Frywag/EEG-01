@@ -7,6 +7,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { GOOGLE_FONTS } = require('./theme');
 const { LIFE, DEMO_PROB } = require('./corpus');
+const { HEADBAND_LABELS, WORKSTATION_LABELS } = require('./product/labels');
 
 const OUT = path.join(__dirname, '..', '产品图');
 const CACHE = path.join(__dirname, 'build', 'images');
@@ -60,7 +61,14 @@ async function main() {
   await shoot(page, annotated(img('headband'), HEADBAND_LABELS, { W: 3000, H: 1980, x: 760, y: 150, w: 1480, bg: '#FFFFFF' }), path.join(OUT, '03-采集头环-结构标注.png'));
   await shoot(page, annotated(img('workstation'), WORKSTATION_LABELS, { W: 3000, H: 2040, x: 820, y: 60, w: 1360, bg: 'sample' }), path.join(OUT, '05-总控系统-结构标注.png'));
   await shoot(page, dataFlow(img('headband'), img('workstationThumb'), img('tabletThumb')), path.join(OUT, '06-数据流转图.png'));
-  console.log('已输出', fs.readdirSync(OUT).join('、'));
+  // PPT 用的影棚图（四边淡出），底色写入 meta.studioBg
+  for (const n of ['system', 'headbandHero', 'workstation']) {
+    const { w, h } = meta[n];
+    await shoot(page, PAGE(w, h, '#FFFFFF', `<img id="main" class="abs" src="${img(n).src}" style="left:0;top:0;width:${w}px;${FADE(5)}">${SAMPLE_BG}`), path.join(CACHE, `ppt-${n}.png`));
+    meta.studioBg = await page.evaluate(() => window.bg);
+  }
+  fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2));
+  console.log('已输出', fs.readdirSync(OUT).join('、'), '；PPT 用图在 build/images/ppt-*.png');
   await browser.close();
 }
 
@@ -77,35 +85,17 @@ async function shoot(page, html, file) {
   await page.screenshot({ path: file, clip: { x: 0, y: 0, width: W, height: H } });
 }
 
+// 取图片左上角的颜色作页面底色（影棚背景），写入 window.bg
+const SAMPLE_BG = `<script>{ window.bgReady = false; const im = document.getElementById('main');
+  const go = () => { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d');
+    g.drawImage(im, 0, 0, 4, 4, 0, 0, 4, 4); const d = g.getImageData(1, 1, 1, 1).data;
+    window.bg = [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    document.documentElement.style.background = document.body.style.background = '#' + window.bg; window.bgReady = true; };
+  im.complete ? go() : (im.onload = go); }</script>`;
+// 四边淡出：影棚图的地面比墙面亮，淡出后放在同色底上看不出图片边界
+const FADE = (f) => `mask-image:linear-gradient(to right,transparent,#000 ${f}%,#000 ${100 - f}%,transparent),linear-gradient(to bottom,transparent,#000 ${f}%,#000 ${100 - f}%,transparent);mask-composite:intersect`;
+
 // 结构标注：图放中间，标注分左右两列，按标注点高低排开，引线从文字指向标注点
-const HEADBAND_LABELS = [
-  ['crown', 'L', '头顶核心', '汇集各臂信号；光环显示工作状态'],
-  ['node', 'L', '电极节点', '六边形顶盖，接触良好亮绿灯'],
-  ['ring', 'L', '纬环', '两道，连接各臂、保持形状'],
-  ['pod', 'L', '太阳穴模块', '无线天线，松紧微调'],
-  ['ref', 'L', '耳挂参考电极', '参考 / 接地，贴在耳后'],
-  ['clamp', 'L', '卡座', '臂与头带连接处，可调位置'],
-  ['rail', 'R', '经向双轨臂', '碳纤维，八道，贴合头顶'],
-  ['lightCore', 'R', '导光芯', '臂中间的光条，显示连接状态'],
-  ['pins', 'R', '弹簧多针干电极', '在每个节点内侧，不用导电膏'],
-  ['core', 'R', '后部核心模块', '放大器、模数转换、无线发送、电池都在里面；外侧是散热鳍片'],
-  ['knob', 'R', '调节旋钮', '转动调整松紧'],
-  ['leds', 'L', '电量指示', '充电口在模块底部（USB-C），也可挂在总控系统的充电支架上充电'],
-];
-const WORKSTATION_LABELS = [
-  ['monitor', 'L', '一体屏', '脑电实时显示与操控（触摸屏）'],
-  ['keys', 'L', '功能键', '校准、暂停、结束、记录'],
-  ['lcd', 'L', '状态小屏', '当前进度、头环连接情况'],
-  ['handle', 'L', '把手', '推动整机'],
-  ['column', 'L', '立柱', '内部走线；光条显示运行状态'],
-  ['host', 'L', '解码主机（工控机）', '运行预处理、特征提取、解码模型；内置蓝牙接收和 Wi-Fi'],
-  ['cradle', 'R', '头环充电支架', '不用时挂放头环并充电'],
-  ['start', 'R', '开始键', '按下开始一轮识别'],
-  ['knob', 'L', '旋钮', '调节音量、翻看记录'],
-  ['power', 'R', '电源键', ''],
-  ['vents', 'R', '散热格栅', ''],
-  ['caster', 'R', '脚轮', '带刹车'],
-];
 function annotated(im, labels, { W, H, x, y, w, bg }) {
   const s = w / im.w, ih = im.h * s;
   const at = (k) => [x + im.anchors[k][0] * w, y + im.anchors[k][1] * ih];
@@ -128,13 +118,9 @@ function annotated(im, labels, { W, H, x, y, w, bg }) {
         `<circle cx="${it.a[0]}" cy="${it.a[1]}" r="8" fill="#16202B" stroke="#FFFFFF" stroke-width="3"/>`);
     });
   }
-  // bg 为 sample 时取图片左上角的颜色作底色，让渲染图的影棚背景和页面连成一片
-  const sample = bg === 'sample' ? `<script>window.bgReady = false; const im = document.getElementById('main');
-    const go = () => { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d');
-      g.drawImage(im, 0, 0, 4, 4, 0, 0, 4, 4); const d = g.getImageData(1, 1, 1, 1).data;
-      document.documentElement.style.background = document.body.style.background = 'rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')'; window.bgReady = true; };
-    im.complete ? go() : (im.onload = go);</script>` : '';
-  return PAGE(W, H, bg === 'sample' ? '#FFFFFF' : bg, `<img id="main" class="abs" src="${im.src}" style="left:${x}px;top:${y}px;width:${w}px">${sample}${out.join('')}
+  // bg 为 sample 时取图片左上角的颜色作底色、图片四边淡出，让渲染图的影棚背景和页面连成一片
+  const sample = bg === 'sample';
+  return PAGE(W, H, sample ? '#FFFFFF' : bg, `<img id="main" class="abs" src="${im.src}" style="left:${x}px;top:${y}px;width:${w}px;${sample ? FADE(6) : ''}">${sample ? SAMPLE_BG : ''}${out.join('')}
     <svg class="abs" style="left:0;top:0" width="${W}" height="${H}">${svg.join('')}</svg>`);
 }
 

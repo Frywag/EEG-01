@@ -10,7 +10,7 @@
 
 ## 产品图
 
-`docs/产品图/` 下是单独输出的图片，不放进 PPT：
+`docs/产品图/` 下是单独输出的图片；`docs/产品图.pptx` 是把它们做成的 6 页 PPT（版式与主方案一致，可把需要的页复制进主方案）。图片：
 
 | 文件 | 内容 |
 | --- | --- |
@@ -21,7 +21,13 @@
 | `05-总控系统-结构标注.png` | 总控系统各部分标注 |
 | `06-数据流转图.png` | 各系统之间传什么、怎么连（云服务器为可选，虚线） |
 
-三维模型在 `docs/src/product/devices.mjs`（共用的材质、头模、屏幕界面在 `kit.mjs`，屏幕上的语料在 `corpus.js`），标注图和数据流转图在 `docs/src/render-images.js` 里排版；重新生成：`cd docs/src && node render-images.js`。
+三维模型在 `docs/src/product/devices.mjs`（共用的材质、头模、屏幕界面在 `kit.mjs`，屏幕上的语料在 `corpus.js`），标注图和数据流转图在 `docs/src/render-images.js` 里排版，标注文字在 `product/labels.js`。PPT 由 `build-images-pptx.js` 生成：整机、头环、总控三页用四边淡出的渲染图，页面底色与图片背景相同；结构标注和数据流转三页用 PPT 原生文字和线条重画，可直接修改。
+
+```bash
+cd docs/src
+node render-images.js       # 渲染图、标注图、数据流转图 → docs/产品图/，PPT 用图 → build/images/
+node build-images-pptx.js   # 生成 docs/产品图.pptx
+```
 
 ## 修改与重新生成
 
