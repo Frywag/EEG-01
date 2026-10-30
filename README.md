@@ -4,16 +4,17 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `docs/脑机接口产品方案.pptx` | 产品方案（10 页）：硬件系统（组成与连接、采集头环、放大器，带产品图和参数要求）→ 运行机制（解码流程、第一期识别与确认流程、特征匹配原理、各模块的算法模型与预测任务）→ 功能 → 分期产品（三期各自的物理模块、运行机制、搭载功能、语料）|
+| `docs/脑机接口产品方案.pptx` | 产品方案（9 页）：硬件系统（组成与数据流转、采集头环，带产品图）→ 运行机制（解码流程、第一期识别与确认流程、特征匹配原理、各模块的算法模型与预测任务）→ 功能（两块屏的界面）→ 分期产品（三期各自的物理模块、运行机制、搭载功能、语料）|
 
-产品图由三维模型渲染（`docs/src/product/scenes.mjs`）；其余图形、文字和参数表均为 PowerPoint 原生对象，可直接修改。之前的 8 页版、按期展开的 13 页版和更早的五期方案（`脑机接口五期方案.pptx`）保留在 git 历史中；更早的网页版和 Word 版（`docs/脑机接口五期产品方案.html` / `.docx`）仍在目录里，已不再更新。
+产品图和屏幕界面由 `docs/src/product/scenes.mjs` 渲染（three.js 三维模型、画布绘制的界面）；其余图形、文字和表格均为 PowerPoint 原生对象，可直接修改。之前的 8 页版、按期展开的 13 页版和更早的五期方案（`脑机接口五期方案.pptx`）保留在 git 历史中；更早的网页版和 Word 版（`docs/脑机接口五期产品方案.html` / `.docx`）仍在目录里，已不再更新。
 
 ## 修改与重新生成
 
 修改内容时只改 `docs/src/` 下的源文件：
 
-- `build-pptx.js`：PPT 各页内容、参数表与版式；各期语料在文件开头（`LIFE` 生活需求、`FEELINGS` 感受表达、`URGENT` 紧急需求）
-- `product/scenes.mjs`：采集头环、电极单元、放大器、PC 端、照护按键和整机的三维模型（three.js），以及标注点
+- `build-pptx.js`：PPT 各页内容、表格与版式
+- `corpus.js`：各期语料（`LIFE` 生活需求、`FEELINGS` 感受表达、`URGENT` 紧急需求），PPT 和屏幕界面共用
+- `product/scenes.mjs`：采集系统（头环，放大器集成在后部信号单元）、总控系统、两块显示屏和整机的三维模型，信号单元与电极的爆炸图，两块屏的界面，以及标注点
 - `content.js`：五期语料与紧急等级（`PHASES`）、参考文献（`REFS`；正文用 `[@key]` 引用，编号按首次出现顺序自动生成）
 - `screens.js`：界面设计稿（床旁显示屏等，HTML/CSS 绘制）
 - `icons/`：PPT 用到的图标（Lucide，ISC 许可）
@@ -23,7 +24,7 @@
 cd docs/src
 npm install              # three.js
 node render-figures.js   # 图标（及旧版界面稿）→ build/*.png
-node render-product.js   # 产品图 → build/product-*.png，标注点位置 → build/product.json
+node render-product.js   # 产品图与屏幕界面 → build/product-*.png，标注点位置 → build/product.json
 node build-pptx.js       # 生成 PPT
 ```
 
