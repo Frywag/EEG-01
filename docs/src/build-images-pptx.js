@@ -1,7 +1,7 @@
 'use strict';
 // 产品图 PPT（docs/产品图.pptx）：一页“硬件系统 · 组成与数据流转”。版式、字体、配色与主方案 PPT 一致，主方案不受影响。
-// 左：整机渲染图（白底），引线指向四个模块的简介；右：系统连接图（各系统的部件清单，箭头旁写传什么、怎么传；
-// 总控系统分本地解码、云端解码两种方案，云端相关的连接用虚线）。
+// 左：整机渲染图（白底），引线指向四个模块的简介；右：系统连接图（各系统的部件清单；每个传输方向一支箭头，
+// 旁边用色块标出传什么、怎么传；总控系统分本地解码、云端解码两种方案，云端链路为虚线）。
 // 依赖：先运行 render-images.js（渲染图和标注点位置在 build/images/）。
 const fs = require('fs');
 const path = require('path');
@@ -83,103 +83,70 @@ function lines(s, x, y, w, h, t, sub, o = {}) {
   tag('② 总控系统', '推车式一体机：解码主机＋按键操作台', 3.05, 6.72, 3.6, [3.25, 6.74], im.at('host'));
 
   // ───────── 右：系统连接图（只画物理部件和它们之间的连接，不画内部算法） ─────────
-  // 每个系统一个大框：标题 + 部件清单（功能＋部件，用“＋”连接）；箭头旁写传什么（黑）、怎么传（灰）
+  // 每个系统一个大框：标题 + 部件清单；每个传输方向单独一支箭头，旁边用色块列出传什么（数据 / 指令）和怎么传（连接方式）
   const X0 = 6.45, XR = SW - M, W2 = XR - X0;
-  const frame = (x, y, w, h, o = {}) => s.addShape(pres.shapes.RECTANGLE, { x, y, w, h, fill: { color: o.fill || K.white }, line: { color: o.color || K.line, width: o.lw || 1.25, dashType: o.dash ? 'dash' : 'solid' } });
-  // 框内文字：标题（粗）+ 若干行（灰色说明 / 黑色部件清单）
+  const frame = (x, y, w, h, o = {}) => s.addShape(pres.shapes.RECTANGLE, { x, y, w, h, fill: { color: K.white }, line: { color: o.color || K.line, width: o.lw || 1.25, dashType: o.dash ? 'dash' : 'solid' } });
   const block = (x, y, w, h, title, rows, o = {}) => s.addText([
-    { text: title, options: { fontSize: o.size || 13, bold: true, color: K.ink, breakLine: true } },
-    ...rows.map(([t, k], i) => ({ text: t, options: { fontSize: k === 'p' ? 10.5 : 10, bold: false, color: k === 'p' ? K.ink : K.muted, breakLine: i < rows.length - 1, paraSpaceBefore: k === 'p' && i > 0 && rows[i - 1][1] !== 'p' ? 3 : 0 } })),
-  ], { x, y, w, h, fontFace: FONT, align: 'left', valign: 'top', margin: 0, lineSpacingMultiple: 1.1, isTextBox: true });
-  // 箭头旁的说明：b 黑色（传输内容），m 灰色（连接方式）
-  const note = (x, y, w, h, rows, align = 'left') => s.addText(rows.map(([t, k], i) => ({
-    text: t, options: { fontSize: 10, bold: k === 'b', color: k === 'b' ? K.ink : K.muted, breakLine: i < rows.length - 1 },
-  })), { x, y, w, h, fontFace: FONT, align, valign: 'middle', margin: 0, lineSpacingMultiple: 1.05, isTextBox: true });
-  const ink = { color: K.line, width: 1.5 };
+    { text: title, options: { fontSize: o.size || 13, bold: true, color: K.ink, breakLine: rows.length > 0 } },
+    ...rows.map((t, i) => ({ text: t, options: { fontSize: 10.5, color: K.ink, breakLine: i < rows.length - 1 } })),
+  ], { x, y, w, h, fontFace: FONT, align: 'left', valign: 'top', margin: 0, lineSpacingMultiple: 1.12, isTextBox: true });
+  // 色块：data 数据（蓝）、cmd 指令（橙）、link 连接方式（灰）
+  const TAG = { data: { fill: 'DCE8F8', color: '1D4E8F' }, cmd: { fill: 'FBE6C8', color: '7A4E08' }, link: { fill: 'E6E9ED', color: '4A5664' } };
+  const tw = (t) => [...t].reduce((a, c) => a + (/[\u0000-\u00ff]/.test(c) ? 0.072 : 0.138), 0) + 0.18;
+  const TH = 0.23, TG = 0.06;
+  const chip = (x, y, t, kind) => s.addText(t, { shape: pres.shapes.RECTANGLE, x, y, w: tw(t), h: TH, fill: { color: TAG[kind].fill }, line: { color: TAG[kind].fill, width: 0.5 },
+    fontFace: FONT, fontSize: 10, bold: kind !== 'link', color: TAG[kind].color, align: 'center', valign: 'middle', margin: 0 });
+  // 单向箭头：在 x 处从 y1 指向 y2（向上或向下），旁边一列色块 [[文字, 类型], ...]
+  const arrow = (x, yTop, yBot, dir, tags, o = {}) => {
+    s.addShape(pres.shapes.LINE, { x, y: yTop, w: 0, h: yBot - yTop, line: { color: K.line, width: 1.5, dashType: o.dash ? 'dash' : 'solid', ...(dir === 'down' ? { endArrowType: 'triangle' } : { beginArrowType: 'triangle' }) } });
+    const hh = tags.length * TH + (tags.length - 1) * TG;
+    let y = (yTop + yBot) / 2 - hh / 2;
+    tags.forEach(([t, k]) => { chip(x + 0.1, y, t, k); y += TH + TG; });
+  };
   const ENGINE = '自研「思语」解码引擎';
 
-  // 第一行：① 采集系统（左）、云服务器（右，可选，虚线）
-  const yA = 1.15, hA = 0.95, wA = 3.62;
+  // 第一行：① 采集系统、云服务器（可选，虚线）
+  const yA = 1.15, hA = 0.86, wA = 4.0;
   frame(X0, yA, wA, hA);
-  block(X0 + 0.12, yA + 0.08, wA - 0.24, hA - 0.12, '① 采集系统（电极帽）', [
-    ['10-20 标准电极帽 ＋ 脑电放大器 ＋', 'p'],
-    ['蓝牙发射模块 ＋ 锂电池', 'p'],
-    ['放大器、发射模块、电池集成在帽后模块', 'm'],
-  ]);
-  const xC = 10.42, wC = XR - xC;
+  block(X0 + 0.12, yA + 0.09, wA - 0.24, hA - 0.12, '① 采集系统（电极帽）', ['10-20 标准电极帽 ＋ 脑电放大器 ＋', '蓝牙发射模块 ＋ 锂电池']);
+  const xC = X0 + wA + 0.4, wC = XR - xC;
   frame(xC, yA, wC, hA, { dash: true, lw: 1 });
-  block(xC + 0.12, yA + 0.08, wC - 0.24, hA - 0.12, '云服务器（可选）', [
-    ['GPU 计算服务器', 'p'],
-    [`部署${ENGINE}`, 'm'],
-  ], { size: 12.5 });
+  block(xC + 0.12, yA + 0.09, wC - 0.24, hA - 0.12, '云服务器（可选）', ['GPU 计算服务器'], { size: 12.5 });
 
   // 第二行：② 总控系统（推车式一体机），内含方案 A、方案 B
-  const yB = 2.98, hB = 1.95;
+  const yB = yA + hA + 1.0, hB = 1.6;
   frame(X0, yB, W2, hB);
-  block(X0 + 0.12, yB + 0.08, W2 - 0.24, 0.72, '② 总控系统（推车式一体机）', [
-    ['解码主机（工控机）＋ 按键操作台（开始键）＋ 蓝牙接收模块 ＋', 'p'],
-    ['Wi-Fi 热点模块 ＋ 4G/5G 通信模组（含天线）', 'p'],
-  ]);
-  const yS = yB + 0.86, hS = hB - 0.98, gS = 0.15, wSA = 3.3, xSB = X0 + 0.12 + wSA + gS, wSB = XR - 0.12 - xSB;
-  frame(X0 + 0.12, yS, wSA, hS, { lw: 1, color: K.edge });
-  block(X0 + 0.24, yS + 0.07, wSA - 0.24, hS - 0.1, '方案 A · 本地解码', [
-    [`解码主机本地运行${ENGINE}`, 'm'],
-    ['不需要联网', 'm'],
-    ['解码结果由主机直接发往 ③ ④', 'm'],
-  ], { size: 11.5 });
-  frame(xSB, yS, wSB, hS, { lw: 1, color: K.edge, dash: true });
-  block(xSB + 0.12, yS + 0.07, wSB - 0.24, hS - 0.1, '方案 B · 云端解码', [
-    ['4G/5G 通信模组与云服务器建立', 'm'],
-    ['加密连接，调用部署在云端的', 'm'],
-    [ENGINE, 'm'],
-  ], { size: 11.5 });
+  block(X0 + 0.12, yB + 0.09, W2 - 0.24, 0.7, '② 总控系统（推车式一体机）', ['解码主机（工控机）＋ 按键操作台 ＋ 蓝牙接收模块 ＋', 'Wi-Fi 热点模块 ＋ 4G/5G 通信模组（含天线）']);
+  const yS = yB + 0.86, hS = hB - 0.98, wS = (W2 - 0.24 - 0.15) / 2, xSB = X0 + 0.12 + wS + 0.15;
+  frame(X0 + 0.12, yS, wS, hS, { lw: 1, color: K.edge });
+  block(X0 + 0.24, yS + 0.07, wS - 0.24, hS - 0.1, '方案 A · 本地解码', [`本地部署${ENGINE}`], { size: 11.5 });
+  frame(xSB, yS, wS, hS, { lw: 1, color: K.edge, dash: true });
+  block(xSB + 0.12, yS + 0.07, wS - 0.24, hS - 0.1, '方案 B · 云端解码', [`云端部署${ENGINE}`], { size: 11.5 });
 
-  // ① ↔ ②：蓝牙
-  const a1 = X0 + 0.4;
-  line(s, [a1, yA + hA], [a1, yB], { ...ink, head: true, both: true });
-  note(a1 + 0.14, yA + hA + 0.02, xC - a1 - 0.3, yB - yA - hA - 0.04, [
-    ['↓ 脑电数据流（已放大、数字化，带时间戳）', 'b'],
-    ['↓ 电极接触状态、电量', 'b'],
-    ['↑ 开始 / 停止采集指令', 'b'],
-    ['蓝牙 5.x 低功耗无线：发射模块 → 接收模块', 'm'],
-  ]);
-  // 云服务器 ↔ ②：4G/5G（虚线）
-  const aC = XR - 0.35;
-  line(s, [aC, yA + hA], [aC, yB], { ...ink, dash: 'dash', head: true, both: true });
-  note(xC + 0.1, yA + hA + 0.02, aC - xC - 0.2, yB - yA - hA - 0.04, [
-    ['↑ 脑电片段（加密上传）', 'b'],
-    ['↓ 候选语句及概率', 'b'],
-    ['4G/5G 移动网络或院内网络', 'm'],
-  ]);
+  // ① ⇄ ②：蓝牙
+  const g1 = yA + hA, g2 = yB;
+  arrow(X0 + 0.3, g1, g2, 'down', [['脑电数据', 'data'], ['设备状态', 'data'], ['蓝牙 5.x', 'link']]);
+  arrow(X0 + 1.55, g1, g2, 'up', [['采集指令', 'cmd'], ['蓝牙 5.x', 'link']]);
+  // 云服务器 ⇄ ②：4G/5G（虚线）
+  arrow(xC + 0.2, g1, g2, 'up', [['脑电数据', 'data'], ['4G/5G', 'link']], { dash: true });
+  arrow(xC + 1.12, g1, g2, 'down', [['解码结果', 'data'], ['4G/5G', 'link']], { dash: true });
 
   // 第三行：③ 监测主控屏、④ 沟通交互屏
-  const yD = 5.76, hD = 1.2, gD = 0.2, wD = (W2 - gD) / 2, xD4 = X0 + wD + gD;
+  const yD = yB + hB + 1.0, hD = 0.86, gD = 0.2, wD = (W2 - gD) / 2, xD4 = X0 + wD + gD;
   frame(X0, yD, wD, hD);
-  block(X0 + 0.12, yD + 0.08, wD - 0.24, hD - 0.12, '③ 监测主控屏', [
-    ['触摸显示屏 ＋ 视频 / 触摸接口', 'p'],
-    ['装在一体机立柱上，供医护人员查看与操控', 'm'],
-  ], { size: 12.5 });
+  block(X0 + 0.12, yD + 0.09, wD - 0.24, hD - 0.12, '③ 监测主控屏', ['触摸显示屏 ＋ 视频 / 触摸接口'], { size: 12.5 });
   frame(xD4, yD, wD, hD);
-  block(xD4 + 0.12, yD + 0.08, wD - 0.24, hD - 0.12, '④ 沟通交互屏', [
-    ['沟通显示屏 ＋ 提示扬声器 ＋', 'p'],
-    ['Wi-Fi 接收模块 ＋ 落地摇臂支架', 'p'],
-    ['摇臂转到使用者面前', 'm'],
-  ], { size: 12.5 });
-  // ② ↔ ③：一体机内部有线连接
-  const a3 = X0 + 0.4, a4 = xD4 + 0.4, yB2 = yB + hB;
-  line(s, [a3, yB2], [a3, yD], { ...ink, head: true, both: true });
-  note(a3 + 0.14, yB2 + 0.02, wD - 0.55, yD - yB2 - 0.04, [
-    ['↓ 实时波形、电极状态、解码概率', 'b'],
-    ['↑ 触摸操控：开始、校准、暂停 / 结束', 'b'],
-    ['一体机内部有线：视频线 ＋ USB 线', 'm'],
-  ]);
-  // ② → ④：Wi-Fi
-  line(s, [a4, yB2], [a4, yD], { ...ink, head: true });
-  note(a4 + 0.14, yB2 + 0.02, wD - 0.55, yD - yB2 - 0.04, [
-    ['↓ 待选语句、提示音触发信号', 'b'],
-    ['↓ 前 3 条候选、确认问题、最终结果', 'b'],
-    ['Wi-Fi 局域网（由主机热点模块发出）', 'm'],
-  ]);
+  block(xD4 + 0.12, yD + 0.09, wD - 0.24, hD - 0.12, '④ 沟通交互屏', ['沟通显示屏 ＋ 提示扬声器 ＋', 'Wi-Fi 接收模块 ＋ 落地摇臂支架'], { size: 12.5 });
+  const g3 = yB + hB, g4 = yD;
+  arrow(X0 + 0.3, g3, g4, 'down', [['实时脑电', 'data'], ['解码结果', 'data'], ['视频线', 'link']]);
+  arrow(X0 + 1.55, g3, g4, 'up', [['操控指令', 'cmd'], ['USB 线', 'link']]);
+  arrow(xD4 + 0.3, g3, g4, 'down', [['解码结果', 'data'], ['提示音', 'data'], ['Wi-Fi 局域网', 'link']]);
+
+  // 图例
+  const yL = yD + hD + 0.2;
+  let lx = X0;
+  [['数据', 'data'], ['指令', 'cmd'], ['连接方式', 'link']].forEach(([t, k]) => { chip(lx, yL, t, k); lx += tw(t) + 0.12; });
+  s.addText('虚线：可选的云端链路', { x: lx + 0.05, y: yL, w: 2.4, h: TH, fontFace: FONT, fontSize: 10, color: K.muted, valign: 'middle', margin: 0 });
 }
 
 // ───────────────────────── 写出并写入主题 ─────────────────────────
