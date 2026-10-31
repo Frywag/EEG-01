@@ -1,15 +1,13 @@
 'use strict';
 // 产品图 PPT（docs/产品图.pptx）：一页“硬件系统 · 组成与数据流转”。版式、字体、配色与主方案 PPT 一致，主方案不受影响。
-// 左：整机渲染图（白底），引线指向四个模块的简介；右：系统连接图（各系统的部件清单；每个传输方向一支箭头，
+// 左：使用场景示意图；右：系统连接图（各系统的部件清单；每个传输方向一支箭头，
 // 旁边用色块标出传什么、怎么传；总控系统分本地解码、云端解码两种方案，云端链路为虚线）。
-// 依赖：先运行 render-images.js（渲染图和标注点位置在 build/images/）。
+// 左侧图片为外部提供的 docs/产品图/10-使用场景示意图.png。
 const fs = require('fs');
 const path = require('path');
 const pptxgen = require('pptxgenjs');
 
-const IMG = path.join(__dirname, 'build', 'images');
 const OUT = path.join(__dirname, '..', '产品图.pptx');
-const META = JSON.parse(fs.readFileSync(path.join(IMG, 'meta.json'), 'utf8'));
 
 const K = {
   ink: '16202B', muted: '566475', strong: '94A3B4', edge: '5B6979', white: 'FFFFFF', surface2: 'ECF0F4',
@@ -39,52 +37,19 @@ pres.defineSlideMaster({
   slideNumber: { x: SW - 1.0, y: 7.1, w: 0.5, h: 0.28, fontSize: 9, color: K.muted, align: 'right' },
 });
 
-// 放图（build/images/<name>.png，给 w 或 h 之一）；返回图框和把标注点换算到页面坐标的 at()
-function pic(s, name, x, y, o) {
-  const file = path.join(IMG, `${name}.png`);
-  const b = fs.readFileSync(file);
-  const iw = b.readUInt32BE(16), ih = b.readUInt32BE(20); // PNG 头
-  const w = o.w ?? (o.h * iw) / ih, h = o.h ?? (o.w * ih) / iw;
-  s.addImage({ path: file, x, y, w, h, altText: o.alt || '' });
-  const anchors = (META[name] || {}).anchors || {};
-  return { x, y, w, h, at: (k) => [x + anchors[k][0] * w, y + anchors[k][1] * h] };
-}
-function line(s, [x1, y1], [x2, y2], o = {}) {
-  s.addShape(pres.shapes.LINE, {
-    x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), flipV: (x2 - x1) * (y2 - y1) < 0,
-    line: { color: o.color || K.edge, width: o.width || 1, dashType: o.dash || 'solid', ...(o.head ? { endArrowType: 'triangle' } : {}), ...(o.both ? { beginArrowType: 'triangle' } : {}) },
-  });
-}
-function dot(s, [x, y]) {
-  s.addShape(pres.shapes.OVAL, { x: x - 0.045, y: y - 0.045, w: 0.09, h: 0.09, fill: { color: K.ink }, line: { color: K.white, width: 1 } });
-}
-// 两行文字（粗体标题 + 灰色说明）
-function lines(s, x, y, w, h, t, sub, o = {}) {
-  const rs = [{ text: t, options: { fontSize: o.size || 13, bold: true, color: K.ink, breakLine: !!sub } }];
-  if (sub) sub.split('\n').forEach((l, i, a) => rs.push({ text: l, options: { fontSize: o.sub || 10.5, color: K.muted, breakLine: i < a.length - 1 } }));
-  s.addText(rs, { x, y, w, h, fontFace: FONT, align: o.align || 'left', valign: o.valign || 'top', margin: 0, lineSpacingMultiple: 1.08, isTextBox: true });
-}
-
 {
   const s = pres.addSlide({ masterName: 'CONTENT' });
   s.addText('硬件系统 · 组成与数据流转', { placeholder: 'title' });
 
-  // ───────── 左：整机图与模块简介（④ ① 在各自上方，③ 在图上方，② 在图下方） ─────────
-  const im = pic(s, 'systemSlide', 0.6, 1.95, { h: 4.7, alt: '整机：电极帽、沟通交互屏、推车式一体机（总控系统与监测主控屏）' });
-  // 标注：[模块, 说明, 文字框 x, y, w, 引线起点（文字框边上）, 标注点]
-  const tag = (t, sub, x, y, w, from, to) => {
-    lines(s, x, y, w, 0.62, t, sub);
-    line(s, from, to);
-    dot(s, to);
-  };
-  tag('④ 沟通交互屏', '平板，放在使用者面前', 0.5, 2.95, 1.6, [0.7, 3.52], im.at('tablet'));
-  tag('① 采集系统', '电极帽，放大器集成在内', 1.75, 2.28, 2.0, [2.1, 2.86], im.at('headband'));
-  tag('③ 监测主控屏', '一体机上：实时脑电与操控', 4.3, 1.15, 2.3, [4.5, 1.72], im.at('monitor'));
-  tag('② 总控系统', '推车式一体机：解码主机＋按键操作台', 3.05, 6.72, 3.6, [3.25, 6.74], im.at('host'));
+  // ───────── 左：使用场景示意图（外部提供，docs/产品图/10-使用场景示意图.png），与右侧框图上下居中 ─────────
+  const SCENE = path.join(__dirname, '..', '产品图', '10-使用场景示意图.png');
+  const sb = fs.readFileSync(SCENE);
+  const sw = 6.35, sh = (sw * sb.readUInt32BE(20)) / sb.readUInt32BE(16);
+  s.addImage({ path: SCENE, x: M, y: (1.15 + 6.62) / 2 - sh / 2, w: sw, h: sh, altText: '使用场景：使用者坐在护理躺椅上佩戴电极帽，看面前的沟通交互屏；后方是总控系统与监测主控屏' });
 
   // ───────── 右：系统连接图（只画物理部件和它们之间的连接，不画内部算法） ─────────
   // 每个系统一个大框：标题 + 部件清单；每个传输方向单独一支箭头，旁边用色块列出传什么（数据 / 指令）和怎么传（连接方式）
-  const X0 = 6.45, XR = SW - M, W2 = XR - X0;
+  const X0 = 7.1, XR = SW - M, W2 = XR - X0;
   const frame = (x, y, w, h, o = {}) => s.addShape(pres.shapes.RECTANGLE, { x, y, w, h, fill: { color: K.white }, line: { color: o.color || K.line, width: o.lw || 1.25, dashType: o.dash ? 'dash' : 'solid' } });
   const block = (x, y, w, h, title, rows, o = {}) => s.addText([
     { text: title, options: { fontSize: o.size || 13, bold: true, color: K.ink, breakLine: rows.length > 0 } },
@@ -106,7 +71,7 @@ function lines(s, x, y, w, h, t, sub, o = {}) {
   const ENGINE = '自研「思语」解码引擎';
 
   // 第一行：① 采集系统、云服务器（可选，虚线）
-  const yA = 1.15, hA = 0.86, wA = 4.0;
+  const yA = 1.15, hA = 0.86, wA = 3.45;
   frame(X0, yA, wA, hA);
   block(X0 + 0.12, yA + 0.09, wA - 0.24, hA - 0.12, '① 采集系统（电极帽）', ['10-20 标准电极帽 ＋ 脑电放大器 ＋', '蓝牙发射模块 ＋ 锂电池']);
   const xC = X0 + wA + 0.4, wC = XR - xC;
@@ -128,8 +93,8 @@ function lines(s, x, y, w, h, t, sub, o = {}) {
   arrow(X0 + 0.3, g1, g2, 'down', [['脑电数据', 'data'], ['设备状态', 'data'], ['蓝牙 5.x', 'link']]);
   arrow(X0 + 1.55, g1, g2, 'up', [['采集指令', 'cmd'], ['蓝牙 5.x', 'link']]);
   // 云服务器 ⇄ ②：4G/5G（虚线）
-  arrow(xC + 0.2, g1, g2, 'up', [['脑电数据', 'data'], ['4G/5G', 'link']], { dash: true });
-  arrow(xC + 1.12, g1, g2, 'down', [['解码结果', 'data'], ['4G/5G', 'link']], { dash: true });
+  arrow(xC + 0.12, g1, g2, 'up', [['脑电数据', 'data'], ['4G/5G', 'link']], { dash: true });
+  arrow(xC + 1.04, g1, g2, 'down', [['解码结果', 'data'], ['4G/5G', 'link']], { dash: true });
 
   // 第三行：③ 监测主控屏、④ 沟通交互屏
   const yD = yB + hB + 1.0, hD = 0.86, gD = 0.2, wD = (W2 - gD) / 2, xD4 = X0 + wD + gD;
