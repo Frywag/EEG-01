@@ -96,7 +96,7 @@ function lines(s, x, y, w, h, t, sub, o = {}) {
     text: t, options: { fontSize: 10, bold: k === 'b', color: k === 'b' ? K.ink : K.muted, breakLine: i < rows.length - 1 },
   })), { x, y, w, h, fontFace: FONT, align, valign: 'middle', margin: 0, lineSpacingMultiple: 1.05, isTextBox: true });
   const ink = { color: K.line, width: 1.5 };
-  const ENGINE = '神经言语解码引擎';
+  const ENGINE = '自研「思语」解码引擎';
 
   // 第一行：① 采集系统（左）、云服务器（右，可选，虚线）
   const yA = 1.15, hA = 0.95, wA = 3.62;
@@ -110,7 +110,7 @@ function lines(s, x, y, w, h, t, sub, o = {}) {
   frame(xC, yA, wC, hA, { dash: true, lw: 1 });
   block(xC + 0.12, yA + 0.08, wC - 0.24, hA - 0.12, '云服务器（可选）', [
     ['GPU 计算服务器', 'p'],
-    [`部署${ENGINE}（云端版）`, 'm'],
+    [`部署${ENGINE}`, 'm'],
   ], { size: 12.5 });
 
   // 第二行：② 总控系统（推车式一体机），内含方案 A、方案 B
@@ -129,9 +129,9 @@ function lines(s, x, y, w, h, t, sub, o = {}) {
   ], { size: 11.5 });
   frame(xSB, yS, wSB, hS, { lw: 1, color: K.edge, dash: true });
   block(xSB + 0.12, yS + 0.07, wSB - 0.24, hS - 0.1, '方案 B · 云端解码', [
-    ['4G/5G 通信模组与云服务器', 'm'],
-    ['建立加密连接', 'm'],
-    [`调用部署在云端的${ENGINE}`, 'm'],
+    ['4G/5G 通信模组与云服务器建立', 'm'],
+    ['加密连接，调用部署在云端的', 'm'],
+    [ENGINE, 'm'],
   ], { size: 11.5 });
 
   // ① ↔ ②：蓝牙
