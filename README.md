@@ -23,9 +23,10 @@
 | `07-佩戴近景.png` | 分块图：假人坐在护理躺椅上戴电极帽，左前方近景，背景轻微虚化 |
 | `08-沟通交互屏.png` | 分块图：沟通交互屏（窄边框触摸屏、底部织物音箱条、背部光环、顶部把手），装在落地式多关节摇臂上，白底 |
 | `09-使用场景.png` | 分块图：使用场景，假人在病房 / 康复室里看面前摇臂上的交互屏（左后方过肩机位） |
-| `10-使用场景示意图.png` | 外部提供的使用场景示意图（产品图 PPT 左侧用图） |
+| `10-使用场景示意图-竖版.png` | 外部提供的使用场景示意图，竖版（产品图 PPT 第 1 页左侧用图） |
+| `11-使用场景示意图-横版.png` | 外部提供的使用场景示意图，横版（产品图 PPT 第 2 页左侧用图） |
 
-三维模型在 `docs/src/product/devices.mjs`（共用的材质、屏幕界面在 `kit.mjs`，头模的距离函数和曲面转网格在 `sdf.mjs`，假人在 `figure.mjs`，沟通交互屏和摇臂在 `terminal.mjs`，房间、护理躺椅、边桌、绿植在 `room.mjs`，屏幕上的语料在 `corpus.js`），标注图和数据流转图在 `docs/src/render-images.js` 里排版，标注文字在 `product/labels.js`。PPT 由 `build-images-pptx.js` 生成：左侧放 `10-使用场景示意图.png`，右侧系统连接图都是 PPT 原生文字、色块和线条，可直接修改。
+三维模型在 `docs/src/product/devices.mjs`（共用的材质、屏幕界面在 `kit.mjs`，头模的距离函数和曲面转网格在 `sdf.mjs`，假人在 `figure.mjs`，沟通交互屏和摇臂在 `terminal.mjs`，房间、护理躺椅、边桌、绿植在 `room.mjs`，屏幕上的语料在 `corpus.js`），标注图和数据流转图在 `docs/src/render-images.js` 里排版，标注文字在 `product/labels.js`。PPT 由 `build-images-pptx.js` 生成，共两页，左侧分别放竖版、横版使用场景示意图，右侧系统连接图都是 PPT 原生文字、色块和线条，可直接修改。
 
 ```bash
 cd docs/src

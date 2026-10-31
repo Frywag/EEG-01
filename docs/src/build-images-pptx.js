@@ -1,8 +1,8 @@
 'use strict';
-// 产品图 PPT（docs/产品图.pptx）：一页“硬件系统 · 组成与数据流转”。版式、字体、配色与主方案 PPT 一致，主方案不受影响。
-// 左：使用场景示意图；右：系统连接图（各系统的部件清单；每个传输方向一支箭头，
-// 旁边用色块标出传什么、怎么传；总控系统分本地解码、云端解码两种方案，云端链路为虚线）。
-// 左侧图片为外部提供的 docs/产品图/10-使用场景示意图.png。
+// 产品图 PPT（docs/产品图.pptx）：“硬件系统 · 组成与数据流转”，两页。版式、字体、配色与主方案 PPT 一致，主方案不受影响。
+// 左：使用场景示意图（外部提供：docs/产品图/10-使用场景示意图-竖版.png、11-使用场景示意图-横版.png，各用一页）；
+// 右：系统连接图（各系统的部件清单；每个传输方向一支箭头，旁边用色块标出传什么、怎么传；
+// 总控系统分本地解码、云端解码两种方案，云端链路为虚线）。
 const fs = require('fs');
 const path = require('path');
 const pptxgen = require('pptxgenjs');
@@ -37,19 +37,10 @@ pres.defineSlideMaster({
   slideNumber: { x: SW - 1.0, y: 7.1, w: 0.5, h: 0.28, fontSize: 9, color: K.muted, align: 'right' },
 });
 
-{
-  const s = pres.addSlide({ masterName: 'CONTENT' });
-  s.addText('硬件系统 · 组成与数据流转', { placeholder: 'title' });
-
-  // ───────── 左：使用场景示意图（外部提供，docs/产品图/10-使用场景示意图.png），与右侧框图上下居中 ─────────
-  const SCENE = path.join(__dirname, '..', '产品图', '10-使用场景示意图.png');
-  const sb = fs.readFileSync(SCENE);
-  const sw = 6.35, sh = (sw * sb.readUInt32BE(20)) / sb.readUInt32BE(16);
-  s.addImage({ path: SCENE, x: M, y: (1.15 + 6.62) / 2 - sh / 2, w: sw, h: sh, altText: '使用场景：使用者坐在护理躺椅上佩戴电极帽，看面前的沟通交互屏；后方是总控系统与监测主控屏' });
-
-  // ───────── 右：系统连接图（只画物理部件和它们之间的连接，不画内部算法） ─────────
+// ───────── 系统连接图（只画物理部件和它们之间的连接，不画内部算法），从 X0 画到右边距 ─────────
+function systemDiagram(s, X0) {
   // 每个系统一个大框：标题 + 部件清单；每个传输方向单独一支箭头，旁边用色块列出传什么（数据 / 指令）和怎么传（连接方式）
-  const X0 = 7.1, XR = SW - M, W2 = XR - X0;
+  const XR = SW - M, W2 = XR - X0;
   const frame = (x, y, w, h, o = {}) => s.addShape(pres.shapes.RECTANGLE, { x, y, w, h, fill: { color: K.white }, line: { color: o.color || K.line, width: o.lw || 1.25, dashType: o.dash ? 'dash' : 'solid' } });
   const block = (x, y, w, h, title, rows, o = {}) => s.addText([
     { text: title, options: { fontSize: o.size || 13, bold: true, color: K.ink, breakLine: rows.length > 0 } },
@@ -71,10 +62,10 @@ pres.defineSlideMaster({
   const ENGINE = '自研「思语」解码引擎';
 
   // 第一行：① 采集系统、云服务器（可选，虚线）
-  const yA = 1.15, hA = 0.86, wA = 3.45;
+  const yA = 1.15, hA = 0.86, wC = Math.max(1.9, W2 * 0.3), wA = W2 - wC - 0.4;
   frame(X0, yA, wA, hA);
   block(X0 + 0.12, yA + 0.09, wA - 0.24, hA - 0.12, '① 采集系统（电极帽）', ['10-20 标准电极帽 ＋ 脑电放大器 ＋', '蓝牙发射模块 ＋ 锂电池']);
-  const xC = X0 + wA + 0.4, wC = XR - xC;
+  const xC = X0 + wA + 0.4;
   frame(xC, yA, wC, hA, { dash: true, lw: 1 });
   block(xC + 0.12, yA + 0.09, wC - 0.24, hA - 0.12, '云服务器（可选）', ['GPU 计算服务器'], { size: 12.5 });
 
@@ -94,7 +85,7 @@ pres.defineSlideMaster({
   arrow(X0 + 1.55, g1, g2, 'up', [['采集指令', 'cmd'], ['蓝牙 5.x', 'link']]);
   // 云服务器 ⇄ ②：4G/5G（虚线）
   arrow(xC + 0.12, g1, g2, 'up', [['脑电数据', 'data'], ['4G/5G', 'link']], { dash: true });
-  arrow(xC + 1.04, g1, g2, 'down', [['解码结果', 'data'], ['4G/5G', 'link']], { dash: true });
+  arrow(XR - 0.86, g1, g2, 'down', [['解码结果', 'data'], ['4G/5G', 'link']], { dash: true });
 
   // 第三行：③ 监测主控屏、④ 沟通交互屏
   const yD = yB + hB + 1.0, hD = 0.86, gD = 0.2, wD = (W2 - gD) / 2, xD4 = X0 + wD + gD;
@@ -113,6 +104,23 @@ pres.defineSlideMaster({
   [['数据', 'data'], ['指令', 'cmd'], ['连接方式', 'link']].forEach(([t, k]) => { chip(lx, yL, t, k); lx += tw(t) + 0.12; });
   s.addText('虚线：可选的云端链路', { x: lx + 0.05, y: yL, w: 2.4, h: TH, fontFace: FONT, fontSize: 10, color: K.muted, valign: 'middle', margin: 0 });
 }
+
+// ───────── 本页：左为使用场景示意图（外部提供，docs/产品图/），右为系统连接图；竖版、横版各一页 ─────────
+// 竖图占满内容区高度；横图宽 6.35 英寸，与右侧框图上下居中。框图从图片右侧 0.45 英寸处画到右边距
+function systemPage(file, alt) {
+  const s = pres.addSlide({ masterName: 'CONTENT' });
+  s.addText('硬件系统 · 组成与数据流转', { placeholder: 'title' });
+  const img = path.join(__dirname, '..', '产品图', file);
+  const b = fs.readFileSync(img);
+  const iw = b.readUInt32BE(16), ih = b.readUInt32BE(20);
+  const tall = ih > iw;
+  const h = tall ? 6.95 - 1.15 : (6.35 * ih) / iw, w = (h * iw) / ih;
+  s.addImage({ path: img, x: M, y: tall ? 1.15 : (1.15 + 6.62) / 2 - h / 2, w, h, altText: alt });
+  systemDiagram(s, M + w + 0.45);
+}
+const ALT = '使用场景：使用者坐在护理躺椅上佩戴电极帽，看面前的沟通交互屏；后方是总控系统与监测主控屏，图上标注各系统之间的连接';
+systemPage('10-使用场景示意图-竖版.png', `${ALT}（竖版）`);
+systemPage('11-使用场景示意图-横版.png', `${ALT}（横版）`);
 
 // ───────────────────────── 写出并写入主题 ─────────────────────────
 // 与 build-pptx.js 相同：补上方案配色，把中文字体设为微软雅黑，删掉段落里多余的 <a:pPr>
