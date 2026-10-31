@@ -20,8 +20,11 @@
 | `04-总控系统.png` | 总控系统：解码主机（工控机）+ 按键操控台 + 一体屏，带电极帽充电支架 |
 | `05-总控系统-结构标注.png` | 总控系统各部分标注 |
 | `06-数据流转图.png` | 各系统之间传什么、怎么连（云服务器为可选，虚线） |
+| `07-佩戴近景.png` | 分块图：假人坐在护理躺椅上戴电极帽，左前方近景，背景轻微虚化 |
+| `08-沟通交互屏.png` | 分块图：沟通交互屏（窄边框触摸屏、底部织物音箱条、背部光环、顶部把手），装在落地式多关节摇臂上，白底 |
+| `09-使用场景.png` | 分块图：使用场景，假人在病房 / 康复室里看面前摇臂上的交互屏（左后方过肩机位） |
 
-三维模型在 `docs/src/product/devices.mjs`（共用的材质、头模、屏幕界面在 `kit.mjs`，屏幕上的语料在 `corpus.js`），标注图和数据流转图在 `docs/src/render-images.js` 里排版，标注文字在 `product/labels.js`。PPT 由 `build-images-pptx.js` 生成：整机图为白底版本（`systemSlide`，背景和地面提亮成纯白，阴影与倒影保留），标注和数据流转图都是 PPT 原生文字和线条，可直接修改。
+三维模型在 `docs/src/product/devices.mjs`（共用的材质、屏幕界面在 `kit.mjs`，头模的距离函数和曲面转网格在 `sdf.mjs`，假人在 `figure.mjs`，沟通交互屏和摇臂在 `terminal.mjs`，房间、护理躺椅、边桌、绿植在 `room.mjs`，屏幕上的语料在 `corpus.js`），标注图和数据流转图在 `docs/src/render-images.js` 里排版，标注文字在 `product/labels.js`。PPT 由 `build-images-pptx.js` 生成：整机图为白底版本（`systemSlide`，背景和地面提亮成纯白，阴影与倒影保留），标注和数据流转图都是 PPT 原生文字和线条，可直接修改。
 
 ```bash
 cd docs/src

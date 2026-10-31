@@ -1,5 +1,6 @@
 'use strict';
-// 产品图（第二版）：整机、采集电极帽、总控系统的渲染图，结构标注图，以及数据流转图，输出到 docs/产品图/。
+// 产品图（第二版）：整机、采集电极帽、总控系统的渲染图，结构标注图，数据流转图，
+// 以及佩戴近景、沟通交互屏、使用场景三张分块图（假人坐在护理椅上看摇臂屏），输出到 docs/产品图/。
 // 三维模型见 product/devices.mjs；标注图和数据流转图用 HTML 排版后截图。
 // 用法：node render-images.js [场景名 ...]（只重渲染指定场景；排版类图片总是重新生成）
 const fs = require('fs');
@@ -13,7 +14,7 @@ const OUT = path.join(__dirname, '..', '产品图');
 const CACHE = path.join(__dirname, 'build', 'images');
 const THREE_DIR = path.join(path.dirname(require.resolve('three', { paths: [__dirname] })), '..');
 // 场景名 → 输出宽度（像素）
-const SCENES = { system: 3600, systemSlide: 3200, headbandHero: 3000, headband: 2600, workstation: 3000, workstationThumb: 1400, tabletThumb: 1000 };
+const SCENES = { system: 3600, systemSlide: 3200, headbandHero: 3000, headband: 2600, workstation: 3000, workstationThumb: 1400, tabletThumb: 1000, wearerScene: 2400, terminalHero: 2200, usage: 3000 };
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
@@ -54,8 +55,10 @@ async function main() {
   fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2));
 
   // 渲染图直接输出
-  [['system', '01-整机'], ['headbandHero', '02-采集电极帽'], ['workstation', '04-总控系统']].forEach(([n, f]) =>
-    fs.copyFileSync(path.join(CACHE, `${n}.png`), path.join(OUT, `${f}.png`)));
+  [['system', '01-整机'], ['headbandHero', '02-采集电极帽'], ['workstation', '04-总控系统'],
+    ['wearerScene', '07-佩戴近景'], ['terminalHero', '08-沟通交互屏'], ['usage', '09-使用场景']].forEach(([n, f]) => {
+    if (fs.existsSync(path.join(CACHE, `${n}.png`))) fs.copyFileSync(path.join(CACHE, `${n}.png`), path.join(OUT, `${f}.png`));
+  });
   // 标注图与数据流转图
   const img = (n) => ({ src: 'data:image/png;base64,' + fs.readFileSync(path.join(CACHE, `${n}.png`)).toString('base64'), ...meta[n] });
   await shoot(page, annotated(img('headband'), HEADBAND_LABELS, { W: 3000, H: 1980, x: 760, y: 150, w: 1480, bg: '#FFFFFF' }), path.join(OUT, '03-采集电极帽-结构标注.png'));

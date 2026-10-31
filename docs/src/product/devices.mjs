@@ -8,7 +8,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { V, UP, FONT, phys, MAT, add, orientY, rbox, slab, rr, canvasTex, drawMonitor, drawUser } from './kit.mjs';
+import { headHit, headNormal, HC } from './sdf.mjs';
+import { figure } from './figure.mjs';
+import { terminal, terminalGain, drawUserPro } from './terminal.mjs';
+import { room, chair, sideTable, floorPlant } from './room.mjs';
 
 // ───────── 发光材质：有辉光时把亮度调高，让辉光只出现在灯上 ─────────
 const glowMats = [];
@@ -20,6 +26,7 @@ function light(hex, opacity = 1) {
 }
 function setGain(k) {
   for (const m of glowMats) m.color.copy(m.userData.base).multiplyScalar(m.transparent ? 1 : k);
+  terminalGain(k);
 }
 
 const D = {
@@ -86,56 +93,7 @@ function label(text, { w = 256, h = 128, size = 64, color = '#ffffff', weight = 
   });
 }
 
-// ───────── 头模：用有符号距离函数拼出颅顶、面部、下颌、鼻、颈，再把球面网格的顶点沿射线推到表面上 ─────────
-const HC = V(0, -2.5, 0); // 射线起点（头内）
-function sdEll(x, y, z, cx, cy, cz, rx, ry, rz) {
-  const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz;
-  const k0 = Math.sqrt(a * a + b * b + c * c);
-  const k1 = Math.sqrt((a / rx) ** 2 + (b / ry) ** 2 + (c / rz) ** 2);
-  return (k0 * (k0 - 1)) / Math.max(k1, 1e-6);
-}
-function sdCapsule(x, y, z, ay, by, cz, r) { // 竖直胶囊体（x = 0）
-  const h = Math.min(Math.max((y - ay) / (by - ay), 0), 1);
-  return Math.sqrt(x * x + (y - ay - (by - ay) * h) ** 2 + (z - cz) ** 2) - r;
-}
-function sdSeg(x, y, z, ax, ay, az, bx, by, bz, r) { // 线段胶囊体
-  const px = x - ax, py = y - ay, pz = z - az, dx = bx - ax, dy = by - ay, dz = bz - az;
-  const h = Math.min(Math.max((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz), 0), 1);
-  return Math.sqrt((px - dx * h) ** 2 + (py - dy * h) ** 2 + (pz - dz * h) ** 2) - r;
-}
-const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-const smax = (a, b, k) => -smin(-a, -b, k);
-function headSdf(x, y, z) {
-  let d = sdEll(x, y, z, 0, 1.6, -0.9, 7.4, 9.1, 9.7); // 颅顶
-  d = smin(d, sdEll(x, y, z, 0, -3.4, 2.0, 5.9, 7.6, 7.0), 3.4); // 面部
-  d = smin(d, sdEll(x, y, z, 0, -9.0, 4.0, 4.2, 3.3, 4.2), 2.8); // 下颌
-  d = smin(d, sdEll(x, y, z, 4.3, -2.4, 5.2, 2.2, 1.7, 2.2), 2.2); // 颧骨
-  d = smin(d, sdEll(x, y, z, -4.3, -2.4, 5.2, 2.2, 1.7, 2.2), 2.2);
-  d = smin(d, sdEll(x, y, z, 0, 0.5, 6.7, 5.4, 1.4, 2.2), 2.2); // 眉弓
-  d = smin(d, sdSeg(x, y, z, 0, -1.0, 8.6, 0, -4.4, 10.0, 0.85), 1.4); // 鼻梁到鼻尖
-  d = smin(d, sdEll(x, y, z, 0, -4.9, 9.3, 1.5, 0.75, 1.0), 1.0); // 鼻翼
-  d = smin(d, sdEll(x, y, z, 0, -6.9, 7.9, 2.1, 0.75, 0.9), 1.0); // 唇
-  d = smax(d, -sdEll(x, y, z, 2.8, -1.2, 8.2, 1.8, 1.1, 1.3), 1.8); // 眼窝
-  d = smax(d, -sdEll(x, y, z, -2.8, -1.2, 8.2, 1.8, 1.1, 1.3), 1.8);
-  d = smin(d, sdCapsule(x, y, z, -7, -24, -1.2, 4.5), 3.4); // 颈
-  return smax(d, -(y + 17), 0.6); // 颈部平切
-}
-// 从 HC 沿方向 d 射向头模，返回表面点
-function headHit(d) {
-  const f = (t) => headSdf(HC.x + d.x * t, HC.y + d.y * t, HC.z + d.z * t);
-  let t = 34, prev = t, s = f(t);
-  for (let i = 0; i < 500 && s > 0.002; i++) { prev = t; t -= Math.max(s * 0.8, 0.003); s = f(t); }
-  if (s < 0) {
-    let a = t, b = prev;
-    for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (f(m) < 0) a = m; else b = m; }
-    t = (a + b) / 2;
-  }
-  return V(HC.x + d.x * t, HC.y + d.y * t, HC.z + d.z * t);
-}
-function headNormal(p) {
-  const e = 0.01;
-  return V(headSdf(p.x + e, p.y, p.z) - headSdf(p.x - e, p.y, p.z), headSdf(p.x, p.y + e, p.z) - headSdf(p.x, p.y - e, p.z), headSdf(p.x, p.y, p.z + e) - headSdf(p.x, p.y, p.z - e)).normalize();
-}
+// ───────── 头模：有符号距离函数在 sdf.mjs，这里把球面网格的顶点沿射线推到表面上 ─────────
 function headMesh(mat) {
   const geo = new THREE.SphereGeometry(1, 240, 180);
   const pos = geo.attributes.position, nrm = geo.attributes.normal, v = new THREE.Vector3();
@@ -554,6 +512,7 @@ const toWorld = (group, anchors) => {
   return Object.fromEntries(Object.entries(anchors).map(([k, v]) => [k, group.localToWorld(v.clone())]));
 };
 const UIs = (d) => ({
+  pro: canvasTex(1600, 1000, (g, w, h) => drawUserPro(g, w, h, d.life, d.prob)),
   monitor: canvasTex(1920, 1200, (g, w, h) => drawMonitor(g, w, h, d.life, d.prob)),
   user: canvasTex(1600, 1000, (g, w, h) => drawUser(g, w, h, d.life, d.prob, 'confirm')),
 });
@@ -611,9 +570,89 @@ const BUILDERS = {
     return { scene, anchors: {}, view: { dir: V(1, 0.4, 1.6), fov: 26 } };
   },
   system(d) { return systemScene(d); },
+  // 沟通交互屏单独（影棚）：屏幕朝右前方，摇臂伸向后方的立柱
+  terminalHero(d) {
+    const scene = new THREE.Scene();
+    const t = terminal({ uiTex: UIs(d).pro, center: V(0, 108, 0), yaw: d.tyaw ?? 0.55, tilt: 0.12, column: d.column || [34, -62], elbow: d.elbow || [50, -22], baseYaw: 0.5 });
+    scene.add(t.group);
+    return { scene, anchors: t.anchors, studio: true, ground: 0, bg: 0xffffff, white: true, view: { dir: V(...(d.dir || [1.05, 0.3, 1.2])), fov: 24, pad: 0.05 } };
+  },
+  // 使用场景：假人坐在护理躺椅上，看面前摇臂上的沟通交互屏；机位在使用者左后方偏高（过肩）
+  usage(d) { return usageScene(d); },
+  // 佩戴近景：同一场景，机位在左前方、与眼睛差不多高，背景轻微虚化
+  wearerScene(d) {
+    const s = usageScene({ camPos: [-64, 138, 70], camTarget: [3, 114, -6], fov: 25, aspect: 1, ...d });
+    const dist = s.cam.pos.distanceTo(V(0, 112, -4));
+    s.post.dof = { focus: dist, aperture: d.aperture ?? 0.0001, maxblur: d.maxblur ?? 0.005 };
+    return s;
+  },
+  // 佩戴者近景（影棚）：假人戴电极帽，右前侧略高的机位
+  wearer(d) {
+    const scene = new THREE.Scene();
+    const fig = figure({ legs: false });
+    scene.add(fig.group);
+    const hb = headband();
+    hb.group.position.copy(fig.head.pos);
+    hb.group.quaternion.copy(fig.head.quat);
+    scene.add(hb.group);
+    const target = V(...(d.target || [0, -3.5, 1])).applyMatrix4(fig.headMatrix);
+    const pos = target.clone().add(V(...(d.off || [48, 10, 70])));
+    if (d.noCap) hb.group.visible = false;
+    return { scene, anchors: toWorld(hb.group, hb.anchors), studio: true, floor: false, cam: { pos, target, fov: d.fov || 26, aspect: 1 } };
+  },
   // PPT 组成页用：白底，三件摆得更紧凑
   systemSlide(d) { return { ...systemScene(d, { bg: 0xffffff, tab: [-30, 0, 12], ws: [46, 0, -52], dir: V(1, 0.26, 1.25) }), white: true }; },
 };
+const deg = Math.PI / 180;
+function usageScene(d) {
+  const scene = new THREE.Scene();
+  const recline = 14 * deg;
+  const seatY = 44, sink = 2;
+  const fig = figure({ recline, armX: 31, armY: 64.6 - (seatY - sink) - 3.2 + 3.6 - 3.2, legs: true });
+  fig.group.position.set(0, seatY - sink, 0);
+  scene.add(fig.group);
+  const hb = headband();
+  hb.group.position.copy(fig.head.pos);
+  hb.group.quaternion.copy(fig.head.quat);
+  fig.group.add(hb.group);
+  scene.add(room().group);
+  scene.add(chair({ recline, seatY, pelvis: V(0, seatY - sink + 11, 0) }).group);
+  scene.add(sideTable({ x: 74, z: -44 }).group);
+  scene.add(floorPlant({ x: d.plantX ?? 104, z: d.plantZ ?? 196 }).group);
+  // 交互屏：在双眼前方约 58 厘米、视线略向下处，屏幕朝向眼睛，再朝机位偏一点
+  fig.group.updateMatrixWorld(true);
+  const eye = fig.group.localToWorld(V(0, -1.2, 8.4).applyMatrix4(fig.headMatrix));
+  const down = (d.down ?? 15) * deg;
+  const center = eye.clone().add(V(0, -Math.sin(down), Math.cos(down)).multiplyScalar(d.dist ?? 60));
+  const term = terminal({ uiTex: UIs(d).pro, center, yaw: Math.PI + (d.yaw ?? 0.42), tilt: down, column: d.column || [54, 40], elbow: d.elbow || [40, 84], baseYaw: 0.5 });
+  scene.add(term.group);
+  // 灯光：窗外阳光从后方斜射（给头部和电极帽勾边），机位一侧柔和补光，屏幕本身照亮面部
+  const target = V(0, 80, 10);
+  const sun = new THREE.DirectionalLight(0xffe4c4, d.sun ?? 2.6);
+  sun.position.copy(target).add(V(-90, 230, -300));
+  sun.target.position.copy(target);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -200, right: 200, top: 200, bottom: -200, near: 10, far: 900 });
+  sun.shadow.radius = 9; sun.shadow.blurSamples = 20; sun.shadow.bias = -0.0004;
+  const fill = new THREE.DirectionalLight(0xeef3ff, d.fill ?? 0.8);
+  fill.position.copy(target).add(V(-260, 140, 160));
+  fill.target.position.copy(target);
+  scene.add(sun, sun.target, fill, fill.target, new THREE.HemisphereLight(0xfff8f0, 0x8a7a68, 0.25));
+  // 屏幕的蓝白光照到脸上（聚光灯，从屏幕中心射向双眼）
+  term.head.updateMatrixWorld(true);
+  const sl = new THREE.SpotLight(0xa6dcff, d.screenLight ?? 2600, 0, 0.75, 1, 2);
+  sl.position.copy(term.head.localToWorld(V(0, 0, 4)));
+  sl.target.position.copy(eye);
+  scene.add(sl, sl.target);
+  const cam = { pos: V(...(d.camPos || [-136, 174, -74])), target: V(...(d.camTarget || [18, 96, 36])), fov: d.fov || 29, aspect: d.aspect || 1.5 };
+  const anchors = {
+    ...toWorld(hb.group, { headband: hb.anchors.crown, module: hb.anchors.module }),
+    screen: term.anchors.screen, speaker: term.anchors.speaker, arm: term.anchors.arm, column: term.anchors.column,
+  };
+  return { scene, anchors, room: true, lights: false, envIntensity: d.env ?? 0.45, gain: 3.2, cam, post: { ao: d.ao === false ? null : { radius: 10, thickness: 5, intensity: 1 }, bloom: 0.45 } };
+}
+
 // 整机：人台（立杆上）戴电极帽，面前是平板；后方是总控系统
 function systemScene(d, o = {}) {
   const scene = new THREE.Scene();
@@ -705,31 +744,35 @@ export async function renderDevice(name, width, data = {}) {
   const ground = built.ground ?? 0;
   const bg = built.bg ?? BG;
   const dark = !!built.dark;
-  setGain(studio ? (dark ? 3.2 : 5) : 1);
-  scene.environment = envTex;
-  scene.environmentIntensity = 0.85;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c2cc, 0.3));
+  setGain(built.gain ?? (studio ? (dark ? 3.2 : 5) : 1));
+  scene.environment = built.env ?? envTex;
+  scene.environmentIntensity = built.envIntensity ?? 0.85;
+  if (built.lights !== false) scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c2cc, 0.3));
   scene.updateMatrixWorld(true);
   const box = new THREE.Box3();
   scene.traverse((o) => { if ((o.isMesh || o.isLine) && !o.userData.noFrame) box.expandByObject(o); });
   const sph = box.getBoundingSphere(new THREE.Sphere());
   const R = sph.radius;
   const key = new THREE.DirectionalLight(0xffffff, 1.4);
-  key.position.copy(sph.center).add(V(-0.6 * R, 1.5 * R, 0.9 * R));
-  key.target.position.copy(sph.center);
-  scene.add(key, key.target);
-  const rim = new THREE.DirectionalLight(0xdfeaff, dark ? 2.2 : 0.8);
-  rim.position.copy(sph.center).add(V(1.2 * R, 0.5 * R, -1.1 * R));
-  rim.target.position.copy(sph.center);
-  scene.add(rim, rim.target);
-  if (studio) {
-    scene.background = new THREE.Color(bg);
+  if (built.lights !== false) {
+    key.position.copy(sph.center).add(V(-0.6 * R, 1.5 * R, 0.9 * R));
+    key.target.position.copy(sph.center);
+    scene.add(key, key.target);
+    const rim = new THREE.DirectionalLight(0xdfeaff, dark ? 2.2 : 0.8);
+    rim.position.copy(sph.center).add(V(1.2 * R, 0.5 * R, -1.1 * R));
+    rim.target.position.copy(sph.center);
+    scene.add(rim, rim.target);
+  }
+  if (studio) scene.background = new THREE.Color(bg);
+  if (studio && built.lights !== false) {
     key.castShadow = true;
     key.shadow.mapSize.set(4096, 4096);
     Object.assign(key.shadow.camera, { left: -1.4 * R, right: 1.4 * R, top: 1.4 * R, bottom: -1.4 * R, near: 0.1 * R, far: 4 * R });
     key.shadow.radius = 10;
     key.shadow.blurSamples = 24;
     key.shadow.bias = -0.0003;
+  }
+  if (studio && built.floor !== false) {
     // 地面：镜面反射 + 半透明同色覆盖（只留淡淡的倒影）+ 阴影
     const mirror = new Reflector(new THREE.PlaneGeometry(40 * R, 40 * R), { textureWidth: 2048, textureHeight: 2048, color: 0xb0b4b8 });
     mirror.rotation.x = -Math.PI / 2;
@@ -744,46 +787,71 @@ export async function renderDevice(name, width, data = {}) {
     for (const m of [mirror, veil, shadow]) { m.userData.noFrame = m.userData.floor = true; scene.add(m); }
   }
 
-  // 透视相机，按画面范围裁切
-  const dir = (view.dir || V(1, 0.6, 1)).clone().normalize();
-  const fov = view.fov || 26;
-  const dist = R / Math.sin(THREE.MathUtils.degToRad(fov / 2));
-  const cam = new THREE.PerspectiveCamera(fov, 1, dist * 0.05, dist * 6);
-  cam.position.copy(sph.center).addScaledVector(dir, dist);
-  cam.lookAt(sph.center);
-  cam.updateMatrixWorld(true);
-  cam.updateProjectionMatrix();
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  const v = new THREE.Vector3();
-  scene.traverse((o) => {
-    if (!(o.isMesh || o.isLine) || o.userData.noFrame) return;
-    const pos = o.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(cam);
-      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
-    }
-  });
-  const pad = (view.pad ?? 0.025) * Math.max(x1 - x0, y1 - y0);
-  x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
-  if (view.ratio && (y1 - y0) / (x1 - x0) > view.ratio) {
-    const extra = ((y1 - y0) / view.ratio - (x1 - x0)) / 2;
-    x0 -= extra; x1 += extra;
-  }
+  let cam, W, H;
   const out = {};
-  for (const [k, p] of Object.entries(anchors)) {
-    const q = p.clone().project(cam);
-    out[k] = [+((q.x - x0) / (x1 - x0)).toFixed(4), +((y1 - q.y) / (y1 - y0)).toFixed(4)];
+  if (built.cam) {
+    // 指定机位：位置、目标点、视角、画幅比例（宽 / 高）
+    const c = built.cam;
+    W = width; H = Math.round(width / (c.aspect || 1));
+    cam = new THREE.PerspectiveCamera(c.fov || 30, W / H, c.near || 2, c.far || 4000);
+    cam.position.copy(c.pos);
+    cam.lookAt(c.target);
+    cam.updateMatrixWorld(true);
+    cam.updateProjectionMatrix();
+    for (const [k, p] of Object.entries(anchors)) {
+      const q = p.clone().project(cam);
+      out[k] = [+((q.x + 1) / 2).toFixed(4), +((1 - q.y) / 2).toFixed(4)];
+    }
+  } else {
+    // 透视相机，按画面范围裁切
+    const dir = (view.dir || V(1, 0.6, 1)).clone().normalize();
+    const fov = view.fov || 26;
+    const dist = R / Math.sin(THREE.MathUtils.degToRad(fov / 2));
+    cam = new THREE.PerspectiveCamera(fov, 1, dist * 0.05, dist * 6);
+    cam.position.copy(sph.center).addScaledVector(dir, dist);
+    cam.lookAt(sph.center);
+    cam.updateMatrixWorld(true);
+    cam.updateProjectionMatrix();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const v = new THREE.Vector3();
+    scene.traverse((o) => {
+      if (!(o.isMesh || o.isLine) || o.userData.noFrame) return;
+      const pos = o.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(cam);
+        x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+      }
+    });
+    const pad = (view.pad ?? 0.025) * Math.max(x1 - x0, y1 - y0);
+    x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+    if (view.ratio && (y1 - y0) / (x1 - x0) > view.ratio) {
+      const extra = ((y1 - y0) / view.ratio - (x1 - x0)) / 2;
+      x0 -= extra; x1 += extra;
+    }
+    for (const [k, p] of Object.entries(anchors)) {
+      const q = p.clone().project(cam);
+      out[k] = [+((q.x - x0) / (x1 - x0)).toFixed(4), +((y1 - q.y) / (y1 - y0)).toFixed(4)];
+    }
+    W = width; H = Math.round((width * (y1 - y0)) / (x1 - x0));
+    const full = (2 * W) / (x1 - x0);
+    cam.setViewOffset(full, full, ((x0 + 1) / 2) * full, ((1 - y1) / 2) * full, W, H);
   }
-  const W = width, H = Math.round((width * (y1 - y0)) / (x1 - x0));
-  const full = (2 * W) / (x1 - x0);
-  cam.setViewOffset(full, full, ((x0 + 1) / 2) * full, ((1 - y1) / 2) * full, W, H);
   renderer.setSize(W, H);
-  if (studio) {
+  if (studio || built.room) {
+    const post = built.post || {};
     const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
     const composer = new EffectComposer(renderer, rt);
     composer.setSize(W, H);
     composer.addPass(new RenderPass(scene, cam));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.5, 0.35, 2.8));
+    if (post.ao) {
+      const ao = new GTAOPass(scene, cam, W, H);
+      ao.output = GTAOPass.OUTPUT.Default;
+      ao.updateGtaoMaterial({ radius: post.ao.radius ?? 6, distanceExponent: 1, thickness: post.ao.thickness ?? 3, scale: post.ao.scale ?? 1, samples: 16 });
+      ao.blendIntensity = post.ao.intensity ?? 1;
+      composer.addPass(ao);
+    }
+    if (post.dof) composer.addPass(new BokehPass(scene, cam, { focus: post.dof.focus, aperture: post.dof.aperture, maxblur: post.dof.maxblur ?? 0.006 }));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), post.bloom ?? 0.5, 0.35, post.threshold ?? 2.8));
     composer.addPass(new OutputPass());
     composer.render();
     rt.dispose();
