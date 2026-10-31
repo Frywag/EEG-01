@@ -1,4 +1,4 @@
-// 产品图（第二版）：采集电极帽（碳纤维帽壳 + 陶瓷外骨架，放大器集成在后部核心模块）、推车式总控系统
+// 产品图（第二版）：采集电极帽（透气网布帽体 + 柔性支架，放大器集成在后部无线模块）、推车式总控系统
 // （解码主机 + 按键 + 一体屏）、移动支架上的平板（给使用者看），在影棚里渲染：地面反射、柔和阴影、灯光辉光。
 // 由 render-images.js 调用；共用的材质、头模和屏幕界面在 kit.mjs。单位为厘米，y 轴向上。每个场景返回 { scene, anchors, view }。
 import * as THREE from 'three';
@@ -22,22 +22,6 @@ function setGain(k) {
   for (const m of glowMats) m.color.copy(m.userData.base).multiplyScalar(m.transparent ? 1 : k);
 }
 
-function carbonTex() {
-  const t = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#16191d'; g.fillRect(0, 0, w, h);
-    const s = 16;
-    for (let y = 0; y < h; y += s) {
-      for (let x = 0; x < w; x += s) {
-        const k = (x / s + y / s) % 4 < 2; // 斜纹
-        const grd = k ? g.createLinearGradient(x, y, x + s, y) : g.createLinearGradient(x, y, x, y + s);
-        grd.addColorStop(0, k ? '#262a30' : '#1f2328'); grd.addColorStop(0.5, k ? '#3b4148' : '#2b3036'); grd.addColorStop(1, k ? '#262a30' : '#1f2328');
-        g.fillStyle = grd; g.fillRect(x + 1, y + 1, s - 2, s - 2);
-      }
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
 const D = {
   shell: MAT.shell,
   matte: MAT.matte,
@@ -46,7 +30,6 @@ const D = {
   alu: MAT.alu,
   aluDark: MAT.aluDark,
   ti: phys(0xc4c9cf, { metalness: 1, roughness: 0.26 }),
-  carbon: phys(0xffffff, { map: carbonTex(), roughness: 0.32, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06 }),
   white: phys(0xf1f3f5, { roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.12 }),
   whiteMatte: phys(0xe9ecef, { roughness: 0.55 }),
   panel: phys(0x14171b, { roughness: 0.18, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04 }),
@@ -181,9 +164,8 @@ function mannequin(mat = C.mannequin) {
 }
 
 // ───────── 采集电极帽 ─────────
-// 贴合头型的碳纤维帽壳；白色陶瓷外骨架（香槟金包边）把 19 个电极连成网，主干嵌青色导光条；
-// 电极为带发光透镜的叠层圆舱（内侧弹簧多针干电极）；两侧耳部模块（拉丝金属面 + 光环），
-// 前额透明状态窗，后部核心模块（放大器、模数转换、无线、电池），下颌固定带；电极之间走金色细线
+// 黑色透气网布帽体；深石墨色柔性支架（TPU）把各电极连成大格子的网；电极为低矮圆形节点（拉丝金属面 + 蓝色光圈，
+// 内侧干电极 / 半干电极）；后部是小巧的黑色无线模块（放大器、模数转换、无线、电池），蓝色指示灯；下颌带配调节扣
 const dirOf = (el, az) => V(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
 function surf(d, off) {
   const P = headHit(d.clone().normalize()), n = headNormal(P);
@@ -200,8 +182,26 @@ function elRim(az) {
   elRimCache.set(key, (a + b) / 2);
   return (a + b) / 2;
 }
-const OFF = 0.55; // 帽壳外表面离头皮的距离
+const OFF = 0.28; // 网布帽体离头皮的距离
+const FR = OFF + 0.06; // 支架贴在网布上
 
+// 透气网布：深色针织底 + 交错排列的透气孔
+function meshTex() {
+  const t = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#1d2024'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) { g.fillStyle = y % 4 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.12)'; g.fillRect(0, y, w, 1); }
+    const p = 32;
+    for (let r = 0; r < h / p; r++) {
+      for (let c = 0; c < w / p; c++) {
+        const x = c * p + (r % 2 ? p / 2 : 0) + p / 4, y = r * p + p / 2;
+        g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.arc(x, y + 1.5, 7.5, 0, 7); g.fill();
+        g.fillStyle = '#060708'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.fill();
+      }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
 function brushedTex() {
   return canvasTex(512, 512, (g, w, h) => {
     g.fillStyle = '#9aa1a8'; g.fillRect(0, 0, w, h);
@@ -212,16 +212,17 @@ function brushedTex() {
     }
   });
 }
+const MESH = meshTex();
 const C = {
-  ceramic: phys(0xf5f3ef, { roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, sheen: 0.3, sheenColor: 0xffffff }),
-  gold: phys(0xdcb67c, { metalness: 1, roughness: 0.2 }),
-  chrome: phys(0xe8ebee, { metalness: 1, roughness: 0.1 }),
-  lens: phys(0xffffff, { roughness: 0.02, clearcoat: 1, transparent: true, opacity: 0.28 }),
-  lensGlow: light(0xd8f2ff),
-  lensHalo: light(0x8fd8ff, 0.35),
-  smoke: phys(0x0d1724, { roughness: 0.04, clearcoat: 1, transparent: true, opacity: 0.42 }),
-  brushed: phys(0xffffff, { map: brushedTex(), metalness: 1, roughness: 0.32 }),
-  strap: phys(0x202429, { roughness: 0.8, sheen: 0.6, sheenColor: 0x50565e }),
+  mesh: phys(0xffffff, { map: MESH, bumpMap: MESH, bumpScale: 1.2, roughness: 0.92, sheen: 0.5, sheenColor: 0x6a7078, sheenRoughness: 0.6 }),
+  frame: phys(0x34383d, { roughness: 0.5, metalness: 0.15, clearcoat: 0.35, clearcoatRoughness: 0.35 }),
+  frameEdge: phys(0x4a4f56, { roughness: 0.4, metalness: 0.3 }),
+  metal: phys(0xb4bac2, { map: brushedTex(), metalness: 1, roughness: 0.42 }),
+  gunmetal: phys(0x5d636b, { metalness: 1, roughness: 0.32 }),
+  module: phys(0x1a1c1f, { roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5 }),
+  blue: light(0x3d9dff),
+  blueGlow: light(0x3d9dff, 0.22),
+  strap: phys(0x1c1e21, { roughness: 0.85, sheen: 0.6, sheenColor: 0x50565e }),
   headGrey: phys(0xdde1e6, { roughness: 0.6 }),
   mannequin: phys(0xe1e4e8, { roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.4 }),
 };
@@ -249,95 +250,44 @@ function arc(d1, d2, n, bend = 0) {
   }
   return out;
 }
-const STRUT = [[rr(0.34, 1.0, 0.15, 0.17, 0), C.ceramic], [rr(0.12, 0.07, 0.03, 0.3, -0.5), C.gold], [rr(0.12, 0.07, 0.03, 0.3, 0.5), C.gold]];
-const INLAY = [[rr(0.04, 0.14, 0.02, 0.345, 0), D.cyan], [rr(0.05, 0.42, 0.025, 0.36, 0), D.glow]];
+const STRUT = [[rr(0.2, 0.78, 0.09, 0.1, 0), C.frame]];
 
-// 电极舱：陶瓷底座、金圈、镀铬筒、透镜（内有发光芯）；+y 朝外
-function lensPod(g, p, n, s = 1) {
+// 电极节点：支架圆垫、拉丝金属面、蓝色光圈；+y 朝外
+function node(g, p, n, s = 1) {
   const o = new THREE.Group();
   o.position.copy(p);
   orientY(o, n);
   o.scale.setScalar(s);
   g.add(o);
-  const prof = [[0, 0], [1.05, 0], [1.12, 0.08], [1.12, 0.36], [1.03, 0.46], [0.9, 0.49], [0, 0.49]].map(([x, y]) => new THREE.Vector2(x, y));
-  add(o, new THREE.LatheGeometry(prof, 64), C.ceramic);
-  add(o, new THREE.TorusGeometry(0.97, 0.05, 12, 64), C.gold, [0, 0.47, 0], [Math.PI / 2, 0, 0]);
-  add(o, new THREE.CylinderGeometry(0.74, 0.8, 0.42, 64), C.chrome, [0, 0.69, 0]);
-  add(o, new THREE.CylinderGeometry(0.82, 0.82, 0.07, 64), C.gold, [0, 0.92, 0]);
-  add(o, new THREE.CircleGeometry(0.42, 48), C.lensGlow, [0, 0.965, 0], [-Math.PI / 2, 0, 0]);
-  add(o, new THREE.RingGeometry(0.44, 0.66, 48), C.lensHalo, [0, 0.96, 0], [-Math.PI / 2, 0, 0]);
-  const dome = add(o, new THREE.SphereGeometry(0.66, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), C.lens, [0, 0.955, 0]);
-  dome.scale.y = 0.48;
-  dome.castShadow = false;
+  const pad = [[0, 0], [1.08, 0], [1.12, 0.06], [1.08, 0.2], [0.96, 0.26], [0, 0.26]].map(([x, y]) => new THREE.Vector2(x, y));
+  add(o, new THREE.LatheGeometry(pad, 64), C.frame);
+  const cap = [[0, 0], [0.8, 0], [0.84, 0.05], [0.84, 0.3], [0.78, 0.38], [0.66, 0.42], [0, 0.42]].map(([x, y]) => new THREE.Vector2(x, y));
+  add(o, new THREE.LatheGeometry(cap, 64), C.gunmetal, [0, 0.2, 0]);
+  add(o, new THREE.CircleGeometry(0.64, 64), C.metal, [0, 0.625, 0], [-Math.PI / 2, 0, 0]);
+  add(o, new THREE.TorusGeometry(0.74, 0.035, 10, 64, Math.PI * 1.25), C.blue, [0, 0.6, 0], [Math.PI / 2, 0, 0.6]);
+  add(o, new THREE.TorusGeometry(0.74, 0.12, 10, 64, Math.PI * 1.25), C.blueGlow, [0, 0.6, 0], [Math.PI / 2, 0, 0.6]);
+  add(o, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16), C.gunmetal, [0, 0.635, 0]);
   return o;
 }
 
-function earModule(g, side) {
-  const d = new THREE.Vector3(side * 7.6, 0.5, -0.5).normalize();
-  const s = surf(d, 0.3);
+// 后部无线模块（放大器、模数转换、无线、电池）：圆角方盒，蓝色指示灯条；+y 朝外，z 朝上
+function wirelessModule(g, d) {
+  const s = surf(d, FR + 0.05);
   const o = new THREE.Group();
-  placeBasis(o, s.p, V(0, 0, side), s.n); // 局部 x 朝前（对右侧为后），y 朝外，z 朝上
+  placeBasis(o, s.p, V(-1, 0, 0), s.n);
   g.add(o);
-  const prof = [[0, 0], [2.75, 0], [2.9, 0.15], [2.9, 0.78], [2.66, 1.02], [2.36, 1.08], [0, 1.08]].map(([x, y]) => new THREE.Vector2(x, y));
-  add(o, new THREE.LatheGeometry(prof, 96), C.ceramic);
-  add(o, new THREE.TorusGeometry(2.4, 0.1, 14, 96), C.gold, [0, 1.06, 0], [Math.PI / 2, 0, 0]);
-  add(o, new THREE.CylinderGeometry(2.28, 2.28, 0.1, 96), C.brushed, [0, 1.08, 0]);
-  add(o, new THREE.TorusGeometry(1.7, 0.06, 12, 96), D.cyan, [0, 1.15, 0], [Math.PI / 2, 0, 0]);
-  add(o, new THREE.TorusGeometry(1.7, 0.22, 12, 96), D.glow, [0, 1.15, 0], [Math.PI / 2, 0, 0]);
-  add(o, new THREE.CylinderGeometry(0.62, 0.66, 0.22, 48), C.chrome, [0, 1.22, 0]);
-  add(o, new THREE.CylinderGeometry(0.16, 0.16, 0.03, 24), D.cyan, [0, 1.345, 0]);
-  // 上方连接帽沿的陶瓷支架，侧面三道指示灯
-  add(o, rbox(1.5, 0.75, 3.2, 0.3, 3), C.ceramic, [0, 0.55, 3.2]);
-  [0, 1, 2].forEach((k) => add(o, rbox(0.7, 0.06, 0.12, 0.03, 2), D.cyan, [0, 0.94, 2.4 + k * 0.32]));
+  add(o, slab(5.6, 4.4, 1.25, 1.35, 0.5, 12), C.module);
+  add(o, slab(5.9, 4.7, 0.3, 1.45, 0.12, 6), C.frame, [0, -0.1, 0]);
+  add(o, rbox(1.2, 0.06, 0.14, 0.05, 2), C.blue, [0, 1.25, -1.35]);
+  add(o, rbox(1.5, 0.04, 0.4, 0.15, 2), C.blueGlow, [0, 1.26, -1.35]);
   g.updateMatrixWorld(true);
-  return { o, face: o.localToWorld(V(0.9, 1.2, -0.9)), ring: o.localToWorld(V(-1.2, 1.16, 1.2)), low: o.localToWorld(V(0, 0.5, -2.6)) };
-}
-
-function foreheadWindow(g) {
-  const d = dirOf(elRim(0) + 0.2, 0);
-  const s = surf(d, OFF + 0.05);
-  const o = new THREE.Group();
-  placeBasis(o, s.p, V(1, 0, 0), s.n);
-  g.add(o);
-  add(o, slab(3.0, 2.0, 0.22, 0.45, 0.08), C.ceramic);
-  add(o, slab(2.7, 1.7, 0.08, 0.35, 0.03), C.gold, [0, 0.2, 0]);
-  add(o, rbox(2.3, 0.06, 1.3, 0.08, 2), MAT.pcb, [0, 0.32, 0]);
-  [[-0.65, 0.1, 0.55], [0.2, -0.2, 0.42], [0.75, 0.25, 0.3]].forEach(([x, z, w]) => add(o, rbox(w, 0.1, w, 0.03, 2), MAT.chip, [x, 0.4, z]));
-  for (let k = 0; k < 6; k++) add(o, rbox(0.12, 0.05, 0.38, 0.02, 2), k < 5 ? D.cyan : D.slot, [-0.9 + k * 0.26, 0.38, -0.42]);
-  add(o, slab(2.6, 1.6, 0.42, 0.32, 0.14, 6), C.smoke, [0, 0.24, 0]);
-  g.updateMatrixWorld(true);
-  return o.localToWorld(V(-0.6, 0.6, 0.2));
-}
-
-function coreModule(g) {
-  const d = dirOf(elRim(Math.PI) + 0.12, Math.PI);
-  const s = surf(d, OFF + 0.85);
-  const o = new THREE.Group();
-  placeBasis(o, s.p, V(-1, 0, 0), s.n); // x 横向，y 朝外，z 朝上
-  g.add(o);
-  add(o, slab(7.4, 5.0, 1.0, 2.0, 0.45, 12), C.ceramic, [0, -0.9, 0]);
-  add(o, slab(7.5, 5.1, 0.12, 2.05, 0.04, 3), C.gold, [0, 0.06, 0]);
-  add(o, slab(7.2, 4.8, 0.55, 1.9, 0.25, 10), C.ceramic, [0, 0.12, 0]);
-  add(o, slab(5.2, 2.6, 0.1, 1.0, 0.03, 3), D.glow, [0, 0.62, 0.55]);
-  add(o, slab(4.9, 2.3, 0.12, 0.9, 0.04, 3), D.cyan, [0, 0.62, 0.55]);
-  add(o, slab(4.6, 2.0, 0.16, 0.8, 0.06, 3), D.panel, [0, 0.62, 0.55]);
-  for (let k = 0; k < 11; k++) add(o, rbox(0.14, 0.28, 1.5, 0.05, 2), C.chrome, [-1.75 + k * 0.35, 0.86, 0.55]);
-  // 调节旋钮（下部）
-  add(o, new THREE.CylinderGeometry(0.85, 0.9, 0.5, 48), C.chrome, [0, 0.9, -1.5]);
-  for (let k = 0; k < 28; k++) {
-    const a = (k / 28) * Math.PI * 2;
-    add(o, new THREE.BoxGeometry(0.06, 0.4, 0.12), D.aluDark, [0.87 * Math.cos(a), 0.9, -1.5 + 0.87 * Math.sin(a)], [0, -a, 0]);
-  }
-  add(o, new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), D.cyan, [0.45, 1.16, -1.5]);
-  [0, 1, 2, 3].forEach((k) => add(o, new THREE.CylinderGeometry(0.07, 0.07, 0.03, 16), k < 3 ? D.cyan : D.slot, [2.0 + k * 0.3, 0.68, -1.6]));
-  g.updateMatrixWorld(true);
-  return { panel: o.localToWorld(V(-1.2, 0.86, 0.9)), knob: o.localToWorld(V(0, 1.15, -1.5)), leds: o.localToWorld(V(2.3, 0.7, -1.6)), body: o.localToWorld(V(3.6, 0.2, -0.8)) };
+  return { face: o.localToWorld(V(-1.2, 1.25, 0.5)), led: o.localToWorld(V(0.3, 1.27, -1.35)) };
 }
 
 function headband() {
   const g = new THREE.Group();
   const A = {};
-  // 帽壳：外表面碳纤维，内表面软衬，帽沿封边
+  // 网布帽体：外表面透气网布，内表面软衬
   const NA = 240, NR = 90;
   const outer = [], inner = [], uv = [];
   for (let i = 0; i <= NA; i++) {
@@ -346,8 +296,8 @@ function headband() {
       const el = e0 + (Math.PI / 2 - e0) * (k / NR);
       const P = headHit(dirOf(el, az)), n = headNormal(P);
       outer.push(P.clone().addScaledVector(n, OFF));
-      inner.push(P.clone().addScaledVector(n, OFF - 0.3));
-      uv.push((i / NA) * 14, (k / NR) * 5);
+      inner.push(P.clone().addScaledVector(n, OFF - 0.15));
+      uv.push((i / NA) * 22, (k / NR) * 8);
     }
   }
   const grid = (pts, flip) => {
@@ -364,90 +314,78 @@ function headband() {
     geo.computeVertexNormals();
     return geo;
   };
-  add(g, grid(outer, false), D.carbon);
+  add(g, grid(outer, false), C.mesh);
   add(g, grid(inner, true), D.liner);
-
-  // 电极位置：外圈（帽沿上方）10 个，其余由相邻电极的方向取中点
-  const ring = (deg) => {
-    const az = (deg * Math.PI) / 180;
-    const back = Math.max(0, -Math.cos(az)) ** 3;
-    return dirOf(elRim(az) + 0.17 + 0.1 * Math.abs(Math.sin(az)) + 0.35 * back, az);
-  };
-  const mid = (a, b) => a.clone().add(b).normalize();
-  const E = { Cz: V(0, 1, 0) };
-  [['Fp1', 18], ['Fp2', -18], ['F7', 54], ['F8', -54], ['T3', 90], ['T4', -90], ['T5', 126], ['T6', -126], ['O1', 162], ['O2', -162]].forEach(([k, a]) => { E[k] = ring(a); });
-  const Fpz = ring(0), Oz = ring(180);
-  E.Fz = mid(E.Cz, Fpz); E.Pz = mid(E.Cz, Oz); E.C3 = mid(E.Cz, E.T3); E.C4 = mid(E.Cz, E.T4);
-  E.F3 = mid(E.Fz, E.F7); E.F4 = mid(E.Fz, E.F8); E.P3 = mid(E.Pz, E.T5); E.P4 = mid(E.Pz, E.T6);
-  E.F3 = mid(E.F3, E.C3).add(E.F3).normalize(); E.F4 = mid(E.F4, E.C4).add(E.F4).normalize();
-  E.P3 = mid(E.P3, E.C3).add(E.P3).normalize(); E.P4 = mid(E.P4, E.C4).add(E.P4).normalize();
-
-  // 外骨架：主干（中线与冠状线）嵌导光条，其余为陶瓷网
-  const MAIN = ['Cz-Fz', 'Cz-Pz', 'Cz-C3', 'Cz-C4', 'C3-T3', 'C4-T4', 'Fz-Fp1', 'Fz-Fp2', 'Pz-O1', 'Pz-O2'];
-  const NET = ['Fz-F3', 'Fz-F4', 'F3-Fp1', 'F4-Fp2', 'F3-F7', 'F4-F8', 'F3-C3', 'F4-C4', 'C3-P3', 'C4-P4', 'P3-Pz', 'P4-Pz',
-    'P3-T5', 'P4-T6', 'P3-O1', 'P4-O2', 'Fp1-Fp2', 'Fp1-F7', 'Fp2-F8', 'F7-T3', 'F8-T4', 'T3-T5', 'T4-T6', 'T5-O1', 'T6-O2', 'O1-O2'];
-  const paths = {};
-  [...MAIN, ...NET].forEach((e, i) => {
-    const [a, b] = e.split('-');
-    const isMain = MAIN.includes(e);
-    const dirs = arc(E[a], E[b], 48, isMain ? 0 : (i % 2 ? 0.035 : -0.035));
-    paths[e] = ribbon(g, dirs, OFF, isMain ? [...STRUT, ...INLAY] : STRUT);
-  });
-  // 金色细线：沿每段网格支架的一侧蜿蜒，像电路走线
-  NET.forEach((e, i) => {
-    const f = paths[e], side = i % 2 ? 1 : -1, n = f.P.length, pts = [];
-    for (let j = Math.round(n * 0.14); j <= Math.round(n * 0.86); j++) {
-      const t = j / (n - 1);
-      const q = f.P[j].clone().addScaledVector(f.B[j], side * (1.1 + 0.14 * Math.sin(t * Math.PI * 2)));
-      pts.push(surf(q.sub(HC), OFF + 0.04).p);
-    }
-    add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.055, 8, false), C.gold);
-    [pts[0], pts[pts.length - 1]].forEach((p) => add(g, new THREE.SphereGeometry(0.1, 12, 8), C.gold, [p.x, p.y, p.z]));
-    if (e === 'C4-P4') A.wire = pts[Math.floor(pts.length / 2)];
-  });
-  // 帽沿：一圈陶瓷封边（金边、导光条）
+  // 帽沿包边
   const rimDirs = [];
-  for (let i = 0; i < 240; i++) { const az = -Math.PI + (2 * Math.PI * i) / 240; rimDirs.push(dirOf(elRim(az) + 0.04, az)); }
-  ribbon(g, rimDirs, OFF, [[rr(0.4, 1.3, 0.18, 0.15, 0), C.ceramic], [rr(0.12, 0.07, 0.03, 0.32, -0.66), C.gold], [rr(0.12, 0.07, 0.03, 0.32, 0.66), C.gold], INLAY[0]], true);
+  for (let i = 0; i < 240; i++) { const az = -Math.PI + (2 * Math.PI * i) / 240; rimDirs.push(dirOf(elRim(az) + 0.025, az)); }
+  ribbon(g, rimDirs, OFF + 0.02, [[rr(0.12, 0.42, 0.05, 0.06, 0), C.frame]], true);
 
-  // 电极舱
-  const pods = {};
-  Object.entries(E).forEach(([k, d]) => {
-    const s = surf(d, OFF + 0.24);
-    pods[k] = lensPod(g, s.p, s.n, k === 'Cz' ? 1.45 : 1);
+  // 电极位置：四圈加头顶，每圈从帽沿往头顶按比例取高度
+  const deg = Math.PI / 180;
+  const at = (azDeg, f) => { const az = azDeg * deg, e0 = elRim(az) + 0.2; return dirOf(e0 + (Math.PI / 2 - e0) * f, az); };
+  const rings = [
+    { n: 12, a0: 15, f: 0 },
+    { n: 10, a0: 0, f: 0.3 },
+    { n: 8, a0: 22.5, f: 0.58 },
+    { n: 4, a0: 0, f: 0.82 },
+  ].map(({ n, a0, f }) => Array.from({ length: n }, (_, k) => ({ az: a0 + (360 / n) * k, d: at(a0 + (360 / n) * k, f) })));
+  const top = { az: 0, d: V(0, 1, 0) };
+  // 支架：最外圈和第三圈成环；每个电极向下连最近的两个；头顶连第四圈
+  const edges = [];
+  [0, 2].forEach((r) => rings[r].forEach((p, k, a) => edges.push([p, a[(k + 1) % a.length]])));
+  for (let r = 1; r < 4; r++) {
+    rings[r].forEach((p) => {
+      const near = rings[r - 1].map((q) => [q, p.d.angleTo(q.d)]).sort((x, y) => x[1] - y[1]).slice(0, 2);
+      near.forEach(([q]) => edges.push([p, q]));
+    });
+  }
+  rings[3].forEach((p) => edges.push([top, p]));
+  edges.forEach(([p, q], i) => ribbon(g, arc(p.d, q.d, 40, i % 2 ? 0.02 : -0.02), FR, STRUT));
+  // 两侧支架往下接到耳前的下颌带
+  const strapTop = (s) => V(s * 7.0, -5.8, 1.2).sub(HC).normalize();
+  [1, -1].forEach((s) => {
+    const from = rings[0].find((p) => Math.abs(p.az - (s > 0 ? 75 : 285)) < 1).d;
+    ribbon(g, arc(from, strapTop(s), 30), FR, [[rr(0.22, 0.9, 0.1, 0.11, 0), C.frame]]);
   });
-  // 头顶：中心舱外加一圈导光环
-  const cz = surf(E.Cz, OFF + 0.26);
-  const halo = new THREE.Group(); halo.position.copy(cz.p); orientY(halo, cz.n); g.add(halo);
-  add(halo, new THREE.TorusGeometry(2.05, 0.06, 12, 96), D.cyan, [0, 0.12, 0], [Math.PI / 2, 0, 0]);
-  add(halo, new THREE.TorusGeometry(2.05, 0.22, 12, 96), D.glow, [0, 0.12, 0], [Math.PI / 2, 0, 0]);
-  add(halo, new THREE.TorusGeometry(2.3, 0.07, 12, 96), C.gold, [0, 0.1, 0], [Math.PI / 2, 0, 0]);
 
-  // 耳部模块、前额状态窗、后部核心模块
-  const ears = [1, -1].map((s) => earModule(g, s));
-  const fh = foreheadWindow(g);
-  const core = coreModule(g);
-  // 下颌固定带：从两侧耳部模块下方绕过下巴
+  // 电极节点
+  const nodes = [];
+  [...rings.flat(), top].forEach((p) => {
+    const s = surf(p.d, FR + 0.08);
+    nodes.push({ ...p, o: node(g, s.p, s.n, p === top ? 1.1 : 1) });
+  });
+
+  // 后部无线模块：在后颈上方，接最外圈后面的两个电极和第二圈正后方的电极
+  const md = dirOf(elRim(Math.PI) + 0.32, Math.PI);
+  const mod = wirelessModule(g, md);
+  [165, 195].forEach((a) => ribbon(g, arc(rings[0].find((p) => Math.abs(p.az - a) < 1).d, md, 20), FR, STRUT));
+
+  // 下颌带：从两侧耳前绕过下巴，一侧有调节扣
   const strapPts = [V(7.0, -5.8, 1.2), V(6.3, -8.4, 3.0), V(4.6, -10.9, 4.4), V(2.2, -12.5, 4.9), V(0, -12.9, 4.9)];
   const strap = [...strapPts, ...strapPts.slice(0, -1).reverse().map((p) => V(-p.x, p.y, p.z))].map((p) => p.sub(HC).normalize());
   const smooth = new THREE.CatmullRomCurve3(strap.map((d) => d.clone())).getPoints(80).map((d) => d.normalize());
-  ribbon(g, smooth, 0.22, [[rr(0.24, 1.05, 0.11, 0.12, 0), C.strap], [rr(0.06, 0.05, 0.02, 0.25, -0.46), C.gold], [rr(0.06, 0.05, 0.02, 0.25, 0.46), C.gold]]);
-  [1, -1].forEach((s) => {
-    const q = surf(V(s * 7.0, -5.8, 1.2).sub(HC), 0.42);
-    const o = new THREE.Group(); placeBasis(o, q.p, V(0, -1, 0.3), q.n); g.add(o);
-    add(o, rbox(1.3, 0.4, 1.0, 0.18, 3), C.ceramic);
-    add(o, rbox(0.8, 0.06, 0.12, 0.03, 2), C.gold, [0, 0.21, 0]);
-  });
+  ribbon(g, smooth, 0.2, [[rr(0.16, 1.0, 0.07, 0.08, 0), C.strap]]);
+  const bq = surf(V(-5.4, -10.0, 3.9).sub(HC), 0.38);
+  const buckle = new THREE.Group();
+  placeBasis(buckle, bq.p, V(-0.55, -0.6, 0.55), bq.n);
+  g.add(buckle);
+  add(buckle, rbox(1.5, 0.24, 1.35, 0.12, 3), C.gunmetal);
+  add(buckle, rbox(0.9, 0.26, 0.85, 0.08, 2), C.strap);
 
   g.updateMatrixWorld(true);
-  const top = (k, h = 1.0) => pods[k].localToWorld(V(0, h, 0));
-  const onPath = (e, t, up = 0.34) => { const f = paths[e], j = Math.round(t * (f.P.length - 1)); return f.P[j].clone().addScaledVector(f.N[j], up); };
-  const shellAt = (d) => surf(d, OFF).p;
+  const nodeTop = (az, r) => { const p = (r === undefined ? top : rings[r].find((q) => Math.abs(q.az - az) < 1)); return nodes.find((x) => x.d === p.d).o.localToWorld(V(0, 0.64, 0)); };
+  const onEdge = (p, q, t, up = 0.12) => surf(arc(p.d, q.d, 40)[Math.round(t * 40)], FR + up).p;
+  const ring = (r, a) => rings[r].find((p) => Math.abs(p.az - a) < 1);
+  // 网布：取后侧一个大格子（第一、二圈与最外圈围成）的中心
+  const cell = [ring(1, 180), ring(2, 202.5), ring(1, 216), ring(0, 195)].reduce((v, p) => v.add(p.d), V(0, 0, 0)).normalize();
   Object.assign(A, {
-    crown: top('Cz', 0.97), lens: top('P4'), strut: onPath('Cz-C4', 0.5), lattice: onPath('P4-T6', 0.5),
-    shell: shellAt(E.Pz.clone().add(E.P4).add(E.O2).normalize()), rim: surf(dirOf(elRim(-1.2) + 0.04, -1.2), OFF + 0.4).p,
-    ear: ears[1].face, earRing: ears[1].ring, forehead: fh, core: core.panel, knob: core.knob, coreLeds: core.leds,
-    strap: surf(V(-5.6, -9.9, 3.9).sub(HC), 0.46).p, lightLine: onPath('Pz-O2', 0.55, 0.35),
+    crown: nodeTop(0), node: nodeTop(202.5, 2),
+    frame: onEdge(ring(2, 157.5), ring(2, 202.5), 0.5),
+    mesh: surf(cell, OFF).p,
+    module: mod.face, led: mod.led, core: mod.face,
+    strap: surf(V(-6.0, -8.9, 3.3).sub(HC), 0.3).p, buckle: buckle.localToWorld(V(0, 0.14, 0)),
+    rim: surf(dirOf(elRim(-1.9) + 0.025, -1.9), OFF + 0.12).p,
   });
   return { group: g, anchors: A };
 }
@@ -573,7 +511,7 @@ function workstation({ uiTex }) {
 }
 
 // ───────── 平板（给使用者看）与移动支架 ─────────
-function tabletStand({ uiTex }) {
+function tabletStand({ uiTex, top = 110 }) {
   const g = new THREE.Group();
   const A = {};
   for (let k = 0; k < 5; k++) {
@@ -586,13 +524,14 @@ function tabletStand({ uiTex }) {
     add(c, rbox(1.2, 3.4, 2.8, 0.3, 2), D.shell, [0, 4.4, 0]);
   }
   add(g, new THREE.CylinderGeometry(5.2, 5.6, 4, 48), D.shell, [0, 6.4, 0]);
-  add(g, new THREE.CylinderGeometry(1.5, 1.5, 98, 32), D.alu, [0, 57, 0]);
-  add(g, new THREE.CylinderGeometry(2.4, 2.4, 4.5, 32), D.ti, [0, 62, 0]);
-  add(g, new THREE.CylinderGeometry(2.5, 2.5, 0.25, 32), D.cyan, [0, 64.4, 0]);
-  add(g, new THREE.SphereGeometry(2.2, 32, 24), D.shell, [0, 107, 0]);
-  add(g, rbox(8, 6, 1.6, 0.6, 3), D.shell, [0, 109, 1.2]);
+  add(g, new THREE.CylinderGeometry(1.5, 1.5, top - 12, 32), D.alu, [0, (top - 4) / 2 + 2, 0]);
+  const ring = 8 + (top - 12) * 0.55;
+  add(g, new THREE.CylinderGeometry(2.4, 2.4, 4.5, 32), D.ti, [0, ring, 0]);
+  add(g, new THREE.CylinderGeometry(2.5, 2.5, 0.25, 32), D.cyan, [0, ring + 2.4, 0]);
+  add(g, new THREE.SphereGeometry(2.2, 32, 24), D.shell, [0, top - 3, 0]);
+  add(g, rbox(8, 6, 1.6, 0.6, 3), D.shell, [0, top - 1, 1.2]);
   const tab = new THREE.Group();
-  tab.position.set(0, 110, 2.6);
+  tab.position.set(0, top, 2.6);
   tab.rotation.x = -0.12;
   g.add(tab);
   const w = 30, h = 20.5;
@@ -604,7 +543,7 @@ function tabletStand({ uiTex }) {
   scr.castShadow = false;
   tab.updateMatrixWorld(true);
   A.tablet = tab.localToWorld(V(-w / 2 + 3, h / 2 - 2.5, 0.05));
-  A.stand = V(1.5, 70, 1.5);
+  A.stand = V(1.5, ring - 6, 1.5);
   A.base = V(0, 6, 10);
   return { group: g, anchors: A };
 }
@@ -645,16 +584,8 @@ const BUILDERS = {
     hb.group.position.y = y;
     hb.group.rotation.y = turn;
     scene.add(hb.group);
-    // 头后的金色光环（参考图的做法），不参与取景
     const dir = V(1, 0.3, 0.55).normalize();
-    const halo = new THREE.Group();
-    halo.position.set(0, y + 1.5, 0).addScaledVector(dir, -16);
-    halo.quaternion.setFromUnitVectors(V(0, 0, 1), dir);
-    add(halo, new THREE.TorusGeometry(17, 0.09, 12, 240), light(0xffd9a8));
-    add(halo, new THREE.TorusGeometry(17, 0.5, 12, 240), light(0xffc98a, 0.08));
-    halo.traverse((o) => { o.userData.noFrame = true; });
-    scene.add(halo);
-    return { scene, anchors: toWorld(hb.group, hb.anchors), studio: true, ground: 0, bg: 0x0c1016, dark: true, view: { dir, fov: 24, pad: 0.08, ratio: 1.0 } };
+    return { scene, anchors: toWorld(hb.group, hb.anchors), studio: true, ground: 0, view: { dir, fov: 24, pad: 0.08, ratio: 1.0 } };
   },
   // 总控系统单独（影棚）
   workstation(d) {
@@ -688,19 +619,20 @@ function systemScene(d, o = {}) {
   const scene = new THREE.Scene();
   const ui = UIs(d);
   const face = -Math.PI / 2;
-  const plinthH = 98;
-  add(scene, new THREE.CylinderGeometry(18, 19, 2.4, 96), D.whiteMatte, [0, 1.2, 0]).receiveShadow = true;
-  add(scene, new THREE.CylinderGeometry(2.6, 3.4, plinthH - 12, 48), D.ti, [0, (plinthH - 12) / 2 + 2.4, 0]);
+  const plinthH = o.plinth ?? 62; // 人台立杆高度
+  const [hx, , hz] = o.head || [0, 0, 0];
+  add(scene, new THREE.CylinderGeometry(18, 19, 2.4, 96), D.whiteMatte, [hx, 1.2, hz]).receiveShadow = true;
+  add(scene, new THREE.CylinderGeometry(2.6, 3.4, plinthH - 12, 48), D.ti, [hx, (plinthH - 12) / 2 + 2.4, hz]);
   const headY = plinthH - 12 + 2.4 + 32.6; // 肩部底面落在立杆顶上
   const b = mannequin();
-  b.position.y = headY;
+  b.position.set(hx, headY, hz);
   b.rotation.y = face;
   scene.add(b);
   const hb = headband();
-  hb.group.position.y = headY;
+  hb.group.position.set(hx, headY, hz);
   hb.group.rotation.y = face;
   scene.add(hb.group);
-  const tab = tabletStand({ uiTex: ui.user });
+  const tab = tabletStand({ uiTex: ui.user, top: o.tabTop ?? 84 });
   tab.group.position.set(...(o.tab || [-40, 0, 8]));
   tab.group.rotation.y = 1.25;
   scene.add(tab.group);
@@ -713,7 +645,7 @@ function systemScene(d, o = {}) {
     ...toWorld(tab.group, { tablet: tab.anchors.tablet }),
     ...toWorld(ws.group, { monitor: ws.anchors.monitor, start: ws.anchors.start, host: ws.anchors.host, deck: ws.anchors.keys }),
   };
-  return { scene, anchors, studio: true, ground: 0, bg: o.bg, view: { dir: o.dir || V(1, 0.3, 1.2), fov: 24, pad: 0.04 } };
+  return { scene, anchors, studio: true, ground: 0, bg: o.bg, view: { dir: o.dir || V(1, 0.3, 1.2), fov: o.fov || 24, pad: 0.04 } };
 }
 
 // ───────── 白底 ─────────
