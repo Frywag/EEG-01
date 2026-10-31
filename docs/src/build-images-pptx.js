@@ -62,7 +62,7 @@ function systemDiagram(s, X0) {
   const ENGINE = '自研「思语」解码引擎';
 
   // 第一行：① 采集系统、云服务器（可选，虚线）
-  const yA = 1.15, hA = 0.86, wC = Math.max(1.9, W2 * 0.3), wA = W2 - wC - 0.4;
+  const yA = 1.15, hA = 0.8, wC = Math.max(1.9, W2 * 0.3), wA = W2 - wC - 0.4;
   frame(X0, yA, wA, hA);
   block(X0 + 0.12, yA + 0.09, wA - 0.24, hA - 0.12, '① 采集系统（电极帽）', ['10-20 标准电极帽 ＋ 脑电放大器 ＋', '蓝牙发射模块 ＋ 锂电池']);
   const xC = X0 + wA + 0.4;
@@ -70,10 +70,10 @@ function systemDiagram(s, X0) {
   block(xC + 0.12, yA + 0.09, wC - 0.24, hA - 0.12, '云服务器（可选）', ['GPU 计算服务器'], { size: 12.5 });
 
   // 第二行：② 总控系统（推车式一体机），内含方案 A、方案 B
-  const yB = yA + hA + 1.0, hB = 1.6;
+  const yB = yA + hA + 0.84, hB = 1.5;
   frame(X0, yB, W2, hB);
   block(X0 + 0.12, yB + 0.09, W2 - 0.24, 0.7, '② 总控系统（推车式一体机）', ['解码主机（工控机）＋ 按键操作台 ＋ 蓝牙接收模块 ＋', 'Wi-Fi 热点模块 ＋ 4G/5G 通信模组（含天线）']);
-  const yS = yB + 0.86, hS = hB - 0.98, wS = (W2 - 0.24 - 0.15) / 2, xSB = X0 + 0.12 + wS + 0.15;
+  const yS = yB + 0.82, hS = hB - 0.94, wS = (W2 - 0.24 - 0.15) / 2, xSB = X0 + 0.12 + wS + 0.15;
   frame(X0 + 0.12, yS, wS, hS, { lw: 1, color: K.edge });
   block(X0 + 0.24, yS + 0.07, wS - 0.24, hS - 0.1, '方案 A · 本地解码', [`本地部署${ENGINE}`], { size: 11.5 });
   frame(xSB, yS, wS, hS, { lw: 1, color: K.edge, dash: true });
@@ -87,19 +87,21 @@ function systemDiagram(s, X0) {
   arrow(xC + 0.12, g1, g2, 'up', [['脑电数据', 'data'], ['4G/5G', 'link']], { dash: true });
   arrow(XR - 0.86, g1, g2, 'down', [['解码结果', 'data'], ['4G/5G', 'link']], { dash: true });
 
-  // 第三行：③ 监测主控屏、④ 沟通交互屏
-  const yD = yB + hB + 1.0, hD = 0.86, gD = 0.2, wD = (W2 - gD) / 2, xD4 = X0 + wD + gD;
-  frame(X0, yD, wD, hD);
-  block(X0 + 0.12, yD + 0.09, wD - 0.24, hD - 0.12, '③ 监测主控屏', ['触摸显示屏 ＋ 视频 / 触摸接口'], { size: 12.5 });
-  frame(xD4, yD, wD, hD);
-  block(xD4 + 0.12, yD + 0.09, wD - 0.24, hD - 0.12, '④ 沟通交互屏', ['沟通显示屏 ＋ 提示扬声器 ＋', 'Wi-Fi 接收模块 ＋ 落地摇臂支架'], { size: 12.5 });
-  const g3 = yB + hB, g4 = yD;
-  arrow(X0 + 0.3, g3, g4, 'down', [['实时脑电', 'data'], ['解码结果', 'data'], ['视频线', 'link']]);
-  arrow(X0 + 1.55, g3, g4, 'up', [['操控指令', 'cmd'], ['USB 线', 'link']]);
-  arrow(xD4 + 0.3, g3, g4, 'down', [['解码结果', 'data'], ['提示音', 'data'], ['Wi-Fi 局域网', 'link']]);
+  // 第三行：③ 监测主控屏（医护端）——装在一体机上、内部有线连接，紧接在总控系统下面
+  // 第四行：④ 沟通交互屏（使用者端）——链路的最后一环；② → ④ 的箭头从右侧绕过 ③ 直达（Wi-Fi，不经过 ③）
+  const a4 = XR - 1.38, g3 = yB + hB;
+  const yD = g3 + 0.84, hD = 0.62, wD3 = a4 - 0.25 - X0;
+  frame(X0, yD, wD3, hD);
+  block(X0 + 0.12, yD + 0.08, wD3 - 0.24, hD - 0.1, '③ 监测主控屏 · 医护端', ['触摸显示屏 ＋ 视频 / 触摸接口'], { size: 12.5 });
+  arrow(X0 + 0.3, g3, yD, 'down', [['实时脑电', 'data'], ['解码结果', 'data'], ['视频线', 'link']]);
+  arrow(X0 + 1.55, g3, yD, 'up', [['操控指令', 'cmd'], ['USB 线', 'link']]);
+  const yE = yD + hD + 0.26, hE = 0.62;
+  frame(X0, yE, W2, hE);
+  block(X0 + 0.12, yE + 0.08, W2 - 0.24, hE - 0.1, '④ 沟通交互屏 · 使用者端', ['沟通显示屏 ＋ 提示扬声器 ＋ Wi-Fi 接收模块 ＋ 落地摇臂支架'], { size: 12.5 });
+  arrow(a4, g3, yE, 'down', [['解码结果', 'data'], ['提示音', 'data'], ['Wi-Fi 局域网', 'link']]);
 
   // 图例
-  const yL = yD + hD + 0.2;
+  const yL = yE + hE + 0.1;
   let lx = X0;
   [['数据', 'data'], ['指令', 'cmd'], ['连接方式', 'link']].forEach(([t, k]) => { chip(lx, yL, t, k); lx += tw(t) + 0.12; });
   s.addText('虚线：可选的云端链路', { x: lx + 0.05, y: yL, w: 2.4, h: TH, fontFace: FONT, fontSize: 10, color: K.muted, valign: 'middle', margin: 0 });
@@ -115,7 +117,7 @@ function systemPage(file, alt) {
   const iw = b.readUInt32BE(16), ih = b.readUInt32BE(20);
   const tall = ih > iw;
   const h = tall ? 6.95 - 1.15 : (6.35 * ih) / iw, w = (h * iw) / ih;
-  s.addImage({ path: img, x: M, y: tall ? 1.15 : (1.15 + 6.62) / 2 - h / 2, w, h, altText: alt });
+  s.addImage({ path: img, x: M, y: tall ? 1.15 : (1.15 + 6.95) / 2 - h / 2, w, h, altText: alt });
   systemDiagram(s, M + w + 0.45);
 }
 const ALT = '使用场景：使用者坐在护理躺椅上佩戴电极帽，看面前的沟通交互屏；后方是总控系统与监测主控屏，图上标注各系统之间的连接';
